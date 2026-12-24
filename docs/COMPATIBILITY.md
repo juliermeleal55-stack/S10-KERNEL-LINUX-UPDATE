@@ -21,8 +21,8 @@ All entries begin as **unknown**. Update this table only with source evidence or
 | Thermal / cooling | Unknown | Temperature reporting and throttling test |
 | Suspend / resume | Unknown | Repeated suspend and wake tests |
 | TWRP / recovery | Unknown | Recovery-specific boot and mount test |
-| One UI 9.5 userspace | Unknown | Boot and framework/vendor integration test |
+| One UI 9.5 / Android 16 userspace | ACK `android14-6.1` is listed as Android 16-compatible at the GKI platform level; S10+ integration unknown | Verify vendor interface, required kernel features, module ABI/KMI and boot test |
 
 ## Important ABI note
 
-A Linux version number does not make old vendor modules compatible. Android's KMI is tied to the kernel branch and generation. Samsung modules built for an older vendor kernel may need source-level porting and rebuilding, or may not be reusable.
+A Linux version number does not make old vendor modules compatible. Android's published matrix includes `android14-6.1` for Android 16, but GKI/KMI compatibility does not transfer automatically to Samsung's legacy 4.14 vendor modules. Those modules may need source-level porting and rebuilding, replacement, or may not be reusable. One UI 9.5 vendor integration remains unverified.
