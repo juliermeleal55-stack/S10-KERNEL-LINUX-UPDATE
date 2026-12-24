@@ -1,0 +1,51 @@
+From a2599f9d10605dbfdc515b6857a9360c1761a1d3 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 09:20:46 -0300
+Subject: [PATCH 24/24] arm64: dts: exynos9820: add reset and Samsung reboot
+ modes
+
+The PSCI node is the 0.1 binding, which has no system reset, so reset
+through the PMU SWRESET register. Pass the reboot mode to the Samsung
+boot loader in INFORM3. Offsets and values are from the vendor
+exynos-reboot.c and sec_reboot.c. Never booted.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01D5PonjyYv5tevqA75Ftq3D
+---
+ arch/arm64/boot/dts/exynos/exynos9820.dtsi | 19 ++++++++++++++++++-
+ 1 file changed, 18 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9820.dtsi b/arch/arm64/boot/dts/exynos/exynos9820.dtsi
+index da28a0520..0dee28410 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9820.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9820.dtsi
+@@ -772,8 +772,25 @@ pmu_intr_gen: syscon@15870000 {
+ 		pmu_system_controller: system-controller@15860000 {
+ 			compatible = "samsung,exynos9820-pmu",
+ 				     "samsung,exynos7-pmu",
+-				     "syscon";
++				     "simple-mfd", "syscon";
+ 			reg = <0x15860000 0x10000>;
++
++			/* INFORM3, read by the Samsung boot loader after a reset */
++			reboot-mode {
++				compatible = "syscon-reboot-mode";
++				offset = <0x80c>;
++				mode-download = <0x12345671>;
++				mode-recovery = <0x12345674>;
++				mode-bootloader = <0x1234567d>;
++			};
++
++			syscon-reboot {
++				compatible = "syscon-reboot";
++				regmap = <&pmu_system_controller>;
++				offset = <0x3a00>;	/* SWRESET */
++				mask = <0x2>;
++				value = <0x2>;
++			};
+ 		};
+ 
+ 		pd_aud: power-domain@15861900 {
+-- 
+2.43.0
+

@@ -23,7 +23,9 @@ m() { make -C "$tree" O="$out" ARCH=arm64 CROSS_COMPILE="${CROSS_COMPILE:-aarch6
 m defconfig   # generic arm64 config, only for compile testing; not a device config
 "$tree"/scripts/config --file "$out"/.config -e MAILBOX -e EXYNOS_MBOX \
     -e EXYNOS_ACPM_PROTOCOL -e EXYNOS_ACPM_CLK \
-    -e EXYNOS_ACPM_THERMAL
+    -e EXYNOS_ACPM_THERMAL \
+    -e POWER_RESET -e POWER_RESET_SYSCON -e REBOOT_MODE -e SYSCON_REBOOT_MODE \
+    -e PSTORE -e PSTORE_RAM -e PSTORE_CONSOLE
 m olddefconfig
 m -j"$(nproc)" W=1 drivers/pinctrl/samsung/ drivers/clk/samsung/ \
     drivers/mailbox/ drivers/firmware/samsung/ drivers/soc/samsung/ \

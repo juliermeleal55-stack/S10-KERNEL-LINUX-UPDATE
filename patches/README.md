@@ -38,7 +38,10 @@ The example name is a future placeholder, not an existing patch.
 19. `0019` — DTS: OPPs, thermal zones, power domains.
 20. `0020` — DTS: Mali-G76 node, disabled.
 21. `0021` — beyond2lte memory map from an 8 GB unit, plus ramoops. Compile-tested only.
+22. `0022` — core power hotplug hooks (reimplemented from the vendor sequences).
+23. `0023` — DTS: CPU interrupt generator, `maxcpus=1`.
+24. `0024` — DTS: PMU software reset and Samsung reboot modes.
 
-None of 0013-0021 has been tested on hardware. No patch carries a `Signed-off-by`; a person must add it before any upstream submission.
+None of 0013-0024 has been tested on hardware. No patch carries a `Signed-off-by`; a person must add it before any upstream submission.
 
 Run `scripts/check-patches.sh` on a clean tree to reproduce.

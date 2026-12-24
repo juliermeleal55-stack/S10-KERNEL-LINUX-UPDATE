@@ -1,0 +1,165 @@
+From c2e477c968417ffc6865043dc27fa71a27cf49a9 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 09:20:28 -0300
+Subject: [PATCH 22/24] soc: samsung: add Exynos9820 core power hotplug hooks
+
+Program the interrupt generator and per-core interrupt enables the way
+the vendor kernel does around CPU_ON and CPU_OFF. Compile tested only.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01D5PonjyYv5tevqA75Ftq3D
+---
+ drivers/soc/samsung/Makefile           |   4 +
+ drivers/soc/samsung/exynos9820-cpuhp.c | 128 +++++++++++++++++++++++++
+ 2 files changed, 132 insertions(+)
+ create mode 100644 drivers/soc/samsung/exynos9820-cpuhp.c
+
+diff --git a/drivers/soc/samsung/Makefile b/drivers/soc/samsung/Makefile
+index 9f59d1905..411e6692d 100644
+--- a/drivers/soc/samsung/Makefile
++++ b/drivers/soc/samsung/Makefile
+@@ -15,3 +15,7 @@ obj-$(CONFIG_EXYNOS_REGULATOR_COUPLER) += exynos-regulator-coupler.o
+ 
+ obj-$(CONFIG_SAMSUNG_PM_CHECK)	+= s3c-pm-check.o
+ obj-$(CONFIG_SAMSUNG_PM_DEBUG)	+= s3c-pm-debug.o
++
++ifeq ($(CONFIG_ARM64),y)
++obj-$(CONFIG_EXYNOS_PMU)	+= exynos9820-cpuhp.o
++endif
+diff --git a/drivers/soc/samsung/exynos9820-cpuhp.c b/drivers/soc/samsung/exynos9820-cpuhp.c
+new file mode 100644
+index 000000000..278467923
+--- /dev/null
++++ b/drivers/soc/samsung/exynos9820-cpuhp.c
+@@ -0,0 +1,128 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Exynos9820 secondary core power-up and power-down hints.
++ *
++ * Before PSCI CPU_ON can start a core, and before PSCI CPU_OFF stops one, the
++ * vendor kernel programs the PMU interrupt generator and the per-core
++ * interrupt enable in the PMU. The sequences here follow coreXY_on/off in the
++ * vendor flexpmu_cal_cpu_exynos9820.h (the variant without ACPM_FRAMEWORK,
++ * which that tree never defines). The same registers are used by
++ * chiffathefox's exynos9820-pmu.c.
++ *
++ * This runs from an initcall, after smp_init(). It does not help the cores
++ * that SMP boot starts, so boot with maxcpus=1 and bring the others online
++ * through sysfs. Never run on hardware.
++ */
++#include <linux/bits.h>
++#include <linux/cpuhotplug.h>
++#include <linux/init.h>
++#include <linux/kernel.h>
++#include <linux/mfd/syscon.h>
++#include <linux/of.h>
++#include <linux/regmap.h>
++
++#include <asm/cputype.h>
++#include <asm/smp_plat.h>
++
++#define INTR_GRP1_UPEND		0x0108
++#define INTR_GRP1_CLEAR		0x010c
++#define INTR_GRP2_ENABLE	0x0200
++#define INTR_GRP2_UPEND		0x0208
++#define INTR_GRP2_CLEAR		0x020c
++#define CPU_INT_EN		BIT(3)
++
++/* CLUSTERx_CPUy_INT_EN, indexed by physical core number */
++static const unsigned int cpu_int_en[] = {
++	0x1044, 0x10c4, 0x1144, 0x11c4,		/* cluster 0: Cortex-A55 */
++	0x1344, 0x13c4,				/* cluster 1: Cortex-A75 */
++	0x1544, 0x15c4,				/* cluster 2: Mongoose M4 */
++};
++
++static struct regmap *pmu, *intr_gen;
++
++/* MPIDR 0x000-0x005 are cores 0-5, 0x100-0x101 are cores 6-7 */
++static int exynos9820_core(unsigned int cpu)
++{
++	u64 mpidr = cpu_logical_map(cpu);
++	unsigned int aff0 = MPIDR_AFFINITY_LEVEL(mpidr, 0);
++	unsigned int aff1 = MPIDR_AFFINITY_LEVEL(mpidr, 1);
++	unsigned int core = aff1 ? 6 + aff0 : aff0;
++
++	if (aff1 > 1 || core >= ARRAY_SIZE(cpu_int_en))
++		return -EINVAL;
++
++	return core;
++}
++
++static void exynos9820_clear_pending(unsigned int upend, unsigned int clear,
++				     unsigned int mask)
++{
++	unsigned int val;
++
++	if (!regmap_read(intr_gen, upend, &val) && (val & mask))
++		regmap_write(intr_gen, clear, val & mask);
++}
++
++/* Runs on an already online CPU, before the target is started */
++static int exynos9820_cpu_prepare(unsigned int cpu)
++{
++	int core = exynos9820_core(cpu);
++	int ret;
++
++	if (core < 0)
++		return core;
++
++	ret = regmap_update_bits(intr_gen, INTR_GRP2_ENABLE, BIT(core), 0);
++	if (ret)
++		return ret;
++
++	exynos9820_clear_pending(INTR_GRP2_UPEND, INTR_GRP2_CLEAR, BIT(core));
++
++	return regmap_update_bits(pmu, cpu_int_en[core], CPU_INT_EN, 0);
++}
++
++/* Runs on the CPU that is going offline */
++static int exynos9820_cpu_teardown(unsigned int cpu)
++{
++	int core = exynos9820_core(cpu);
++
++	if (core < 0)
++		return core;
++
++	regmap_update_bits(intr_gen, INTR_GRP2_ENABLE, BIT(core), BIT(core));
++	exynos9820_clear_pending(INTR_GRP1_UPEND, INTR_GRP1_CLEAR, BIT(core));
++	exynos9820_clear_pending(INTR_GRP1_UPEND, INTR_GRP1_CLEAR,
++				 BIT(core + 8));
++	regmap_update_bits(pmu, cpu_int_en[core], CPU_INT_EN, CPU_INT_EN);
++
++	return 0;
++}
++
++static int __init exynos9820_cpuhp_init(void)
++{
++	int ret;
++
++	if (!of_machine_is_compatible("samsung,exynos9820"))
++		return 0;
++
++	pmu = syscon_regmap_lookup_by_compatible("samsung,exynos9820-pmu");
++	if (IS_ERR(pmu))
++		return PTR_ERR(pmu);
++
++	intr_gen = syscon_regmap_lookup_by_compatible("samsung,exynos9820-pmu-intr-gen");
++	if (IS_ERR(intr_gen))
++		return PTR_ERR(intr_gen);
++
++	ret = cpuhp_setup_state_nocalls(CPUHP_BP_PREPARE_DYN,
++					"soc/exynos9820:prepare",
++					exynos9820_cpu_prepare, NULL);
++	if (ret < 0)
++		return ret;
++
++	ret = cpuhp_setup_state_nocalls(CPUHP_AP_ONLINE_DYN,
++					"soc/exynos9820:online",
++					NULL, exynos9820_cpu_teardown);
++
++	return ret < 0 ? ret : 0;
++}
++arch_initcall(exynos9820_cpuhp_init);
+-- 
+2.43.0
+
