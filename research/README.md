@@ -1,5 +1,7 @@
 # Research references
 
+Pinned source commits are in `SOURCES.md`.
+
 Use primary sources first and record the exact commit/release when importing code.
 
 ## Android kernel

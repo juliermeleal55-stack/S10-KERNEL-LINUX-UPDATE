@@ -9,7 +9,7 @@
 **Finding:** neither checked tree contains the Exynos 9820 SoC DTSI, beyond2lte board DTS, Exynos 9820 DTB entry, or 9820-specific entries in the inspected Samsung clock/SoC Makefiles.
 
 ## Milestone 1 — source and baseline inventory
-- [ ] Obtain the selected upstream kernel source and record exact commit SHA.
+- [x] Obtain the selected upstream kernel source and record exact commit SHA.
 - [ ] Identify the exact Samsung SM-G975F stock kernel source release and license.
 - [ ] Record stock kernel configuration and build metadata.
 - [ ] Inventory stock device-tree sources, overlays and bindings.
@@ -58,3 +58,13 @@ Android userspace/ROM integration, One UI, TWRP/recovery packaging, device boot 
 
 ## Working rule
 A build failure is diagnostic information. Record the first meaningful error, changed files, toolchain and exact source revision before changing multiple subsystems.
+
+## Current order of work (2026-12-23)
+1. Pinctrl bank data — done, compile-tested (patches 0001-0002).
+2. Samsung clock core support needed by the 9820 CMU driver (auto-gating fields, PLL types), then the CMU driver.
+3. Mailbox and ACPM IPC as one consistent backport; then DVFS and TMU.
+4. PMU CPU hotplug hooks; FlexPMU/power domains design.
+5. SoC DTSI, then beyond2lte DTS (needs board revision and stock data).
+6. Device configuration (needs the stock config).
+
+**Open decision for the owner:** D002 fixes 6.1. The known 9820 work is on 7.2/7.4, so 6.1 means backporting. Moving the base would reduce that work but is not decided.

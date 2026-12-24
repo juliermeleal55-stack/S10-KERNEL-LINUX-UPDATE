@@ -1,0 +1,25 @@
+From 4816832bbf898cd4260d0e4b9326687513703c5a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 22:09:40 -0300
+Subject: [PATCH 1/2] dt-bindings: pinctrl: samsung: add Exynos9820
+
+Add the compatible string for the Exynos9820 pin controllers.
+---
+ Documentation/devicetree/bindings/pinctrl/samsung,pinctrl.yaml | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/pinctrl/samsung,pinctrl.yaml b/Documentation/devicetree/bindings/pinctrl/samsung,pinctrl.yaml
+index eb2b26926..151dc92c4 100644
+--- a/Documentation/devicetree/bindings/pinctrl/samsung,pinctrl.yaml
++++ b/Documentation/devicetree/bindings/pinctrl/samsung,pinctrl.yaml
+@@ -52,6 +52,7 @@ properties:
+       - samsung,exynos7-pinctrl
+       - samsung,exynos7885-pinctrl
+       - samsung,exynos850-pinctrl
++      - samsung,exynos9820-pinctrl
+       - samsung,exynosautov9-pinctrl
+       - tesla,fsd-pinctrl
+ 
+-- 
+2.43.0
+

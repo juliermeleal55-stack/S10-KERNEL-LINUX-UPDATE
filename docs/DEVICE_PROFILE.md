@@ -11,7 +11,7 @@
 | Product family | `beyond2` |
 | SoC | Exynos 9820 |
 | CPU architecture | ARM64 |
-| Kernel goal | Linux 6.1 with Android support |
+| Kernel goal | Linux 6.1 |
 
 ## Not in scope yet
 

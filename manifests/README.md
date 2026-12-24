@@ -1,5 +1,7 @@
 # Upstream Android Common Kernel source
 
+> **Historical.** Superseded by decision D003: the base is upstream `linux-6.1.y`. See `research/SOURCES.md`.
+
 The upstream kernel source is intentionally not vendored into this repository.
 
 ## Planned source

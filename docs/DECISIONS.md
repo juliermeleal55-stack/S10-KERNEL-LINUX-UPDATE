@@ -45,3 +45,15 @@ Inspected `gregkh/linux` branch `linux-6.1.y` and ACK `android14-6.1`:
 - The same checks in ACK `android14-6.1` show the same missing platform files/entries.
 
 This is an initial source inventory, not a claim that every generic Samsung/Exynos subsystem driver is absent. Each subsystem must be audited separately.
+
+## D010 — ACK material is historical
+Following D003, the ACK `android14-6.1` references in `manifests/`, `device.yaml` and `research/` are not the build base. They are kept or marked as historical.
+
+## D011 — reference pins
+Reference trees are pinned in `research/SOURCES.md`. Update the pin and `docs/DRIVER_MATRIX.md` together.
+
+## D012 — Exynos9820 pinctrl without suspend/resume
+Patches 0001-0002 add bank data only. Linux 6.1 derives the EINT filter register from `eint_offset`; the 9820 uses separate filter offsets, so the generic suspend/resume callbacks would address the wrong registers. They are omitted until filter offsets are supported.
+
+## D013 — gate refinement
+The Milestone 1 gate (no device code before the stock baseline) still applies to DTS and configuration. SoC driver data may be ported earlier when it has pinned provenance, matches the vendor source and is labelled compile-tested only.

@@ -52,6 +52,9 @@ The full upstream kernel source is intentionally not copied into this integratio
 
 ## Current milestone
 
-**Milestone 0 — repository scaffold and scope definition.**
+**Source inventory and first driver port.** Base: upstream `linux-6.1.y` (6.1.196). Exynos9820 pin bank data is compile-tested; no kernel image has been built or booted.
 
-Next: resolve the kernel-base choice (upstream Linux 6.1 versus Android Common Kernel 6.1) before selecting a source tree or writing device code.
+- State and next action: `docs/SESSION_STATE.md`
+- Driver status: `docs/DRIVER_MATRIX.md`
+- Source pins: `research/SOURCES.md`
+- Check the patches: `scripts/check-patches.sh <linux-6.1-tree>`

@@ -12,11 +12,12 @@ Statuses below describe source-level inventory only. They do not mean hardware h
 | Exynos 9820 SoC description | No `exynos9820.dtsi` in checked 6.1 tree | Develop from verified mainline/vendor evidence |
 | beyond2lte board description | No `exynos9820-beyond2lte.dts` in checked 6.1 tree | Build board DTS only from verified hardware data |
 | DTB build integration | No Exynos 9820 DTB entry in Exynos DT Makefile | Add only after DTS validates |
-| Exynos 9820 clocks | No 9820-specific entry in Samsung clock Makefile | Identify controller hardware and port/implement support |
+| Exynos 9820 clocks | Absent in 6.1; port driver fails to compile (missing core fields and PLL types) | Extend clock core; see DRIVER_MATRIX |
 | Exynos 9820 SoC drivers | No 9820-specific entry in Samsung SoC Makefile | Audit chip ID, PMU, power domains and related blocks |
 | CPU topology / cpufreq / idle | Not yet audited | Verify Exynos M4, Cortex-A75 and Cortex-A55 support |
 | Interrupt controller / timers | Generic ARM64 drivers exist; board wiring not established | Verify GIC, PSCI and timer descriptions |
-| Regulators / resets / pinctrl | Not yet audited for this board | Derive exact nodes and drivers from verified sources |
+| Pinctrl | Bank data added by patches 0001-0002; compile-tested only | Suspend/resume, DTS, hardware test |
+| Regulators / resets | Not yet audited for this board | Derive exact nodes and drivers from verified sources |
 | Memory / reserved memory / IOMMU | Not yet audited | Verify memory map and device dependencies |
 | UFS storage | Not yet audited | Verify controller, PHY and board wiring |
 | Display / DSI / DECON | Not yet audited | Identify usable upstream drivers and required Samsung ports |
@@ -27,7 +28,7 @@ Statuses below describe source-level inventory only. They do not mean hardware h
 | Camera / ISP | Not yet audited | Inventory kernel drivers and firmware interfaces |
 | Sensors | Not yet audited | Inventory sensors and bus connections |
 | Charging / battery | MAX77705 family driver exists, but PASS2 support was separately proposed/tested on S10/S10+; verify exact inclusion in selected 6.1.196 snapshot | Check revision support, DT nodes and dependent charger/fuel-gauge/haptic drivers |
-| Thermal / cooling | Not yet audited | Verify thermal zones, cooling devices and trip points |
+| Thermal / cooling | Port uses ACPM TMU; does not compile on 6.1 | Backport with ACPM |
 | Suspend / resume | Not yet audited | Map power-management dependencies and test |
 
 ## Legacy driver and module warning

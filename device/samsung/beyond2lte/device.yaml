@@ -12,11 +12,11 @@ soc:
 
 kernel:
   target_version: "6.1"
-  android_common_kernel_branch: android14-6.1
-  manifest_branch: common-android14-6.1
+  source: https://github.com/gregkh/linux
+  branch: linux-6.1.y
   status: scaffold-only
 
 scope:
-  android_compatibility: true
+  android_compatibility: false
   target_device_only: true
   bootable: false

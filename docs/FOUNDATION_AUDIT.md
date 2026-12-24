@@ -61,3 +61,15 @@ Inspect the Samsung 4.14 source and newer mainline port for the exact implementa
 5. TMU and CPU idle states.
 
 For each component, record source commit, license, dependencies, 6.1 API differences and whether a safe selective backport is possible. Do not write DTS or defconfig values before the memory map and register sources are independently verified.
+
+## Addendum — 2026-12-23, second pass
+
+The findings above remain as a record. These points supersede them:
+
+- The port now has a `7.4-rc6` branch. Its clock driver is 3862 lines with 16 CMU compatibles, including G3D. The "six CMU groups / no G3D" statement described the older 7.2-rc2 snapshot.
+- That branch carries 9820 pin banks, an ACPM match entry, a PMU file and thermal support. No Exynos 9820 DTS was found under `arch/arm64/boot/dts/exynos/` there.
+- Vendor versions differ: ExtremeXT is 4.14.113; current LineageOS is 4.14.356 (4.14.316 is the older commit pinned by S10Plus_Linux).
+- The 64 pin banks in the port match the LineageOS vendor tables (name, size, offsets). The port may derive from vendor code, so this is consistency, not independent proof.
+- Trial compile results are in `docs/DRIVER_MATRIX.md`.
+- Vendor trees contain beyond2lte overlays for several board revisions (`eur_open_04` ... `eur_open_26`). The target phone's revision is unknown.
+- ExtremeXT has `arch/arm64/configs/extreme_beyond2lte_defconfig`. It is a custom-kernel config, not proof of the stock configuration.

@@ -12,3 +12,12 @@ trim_trailing_whitespace = false
 
 [*.{yaml,yml,json}]
 indent_size = 2
+
+# Kernel sources use tabs; patch context must be preserved byte for byte.
+[*.{c,h,S,dts,dtsi}]
+indent_style = tab
+indent_size = 8
+
+[*.patch]
+indent_style = unset
+trim_trailing_whitespace = false
