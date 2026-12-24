@@ -39,12 +39,19 @@ Clean `bba45698ca6f` plus patches 0001-0010, Ubuntu clang 18.1.3 / LLVM (`LLVM=1
 - Workarounds, because `flex` was missing: config generated with Kconfiglib (`modules` keyword read as `option modules`), `CONFIG_DTC` dropped from `auto.conf`, `dtc` built from the v4.14 sources. A normal toolchain with `flex` needs none of these; rerun `scripts/check-patches.sh` there to confirm.
 - **Not** validated: binding schemas, any behaviour on hardware. The image was never booted.
 
+## Sixth pass (2026-12-23): board DTS
+- Added patch 0011: `exynos9820-beyond2lte.dts` (framebuffer, memory, reserved memory, 26 MHz `oscclk`). Compiles with `dtc` 1.4.4.
+- `oscclk` has no frequency in the SoC DTSI; the board file sets it. Without it the clock tree cannot work.
+- Memory banks come from the vendor's generic `exynos9820.dts` (6 GiB in three banks). The bootloader is assumed, not confirmed, to correct them per variant.
+- Reserved regions come from the U-Boot fork. Only `0x80000000` was matched against the vendor tree; the framebuffer and the others were not found there by address. Treat them as unverified.
+- Not included: serial, GPIO keys, UFS, USB, PMIC.
+
 ## Current blockers
-1. There is no board DTS, so nothing can probe on the phone yet.
+1. Board DTS is minimal and never booted; its reserved memory is mostly unverified.
 2. PMU CPU hotplug hooks absent; FlexPMU/power domains have no port.
 3. TMU thermal driver, PMIC and regulators not ported.
 4. No DT binding documents for clocks, mailbox or ACPM.
 5. Missing from the owner: board revision and stock config.
 
 ## Exact next action
-Audit `exynos9820-beyond2lte.dts` and `exynos9820-common.dtsi` of the U-Boot fork (memory, reserved memory, board revision), then draft the board DTS and compile it with `dtc`.
+Verify the reserved regions against SM-G975F data (stock device tree or boot log), and find out how the stock bootloader loads a kernel and DTB (image header, DTB/DTBO selection by board revision). Enable a framebuffer console in the config before any boot test.

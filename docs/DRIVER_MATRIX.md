@@ -23,4 +23,4 @@ its first fatal error, so the lists below are a lower bound. Rows for ported dri
 | FlexPMU / power domains | Vendor `cal-if` (4.14) | Vendor CAL framework | Not portable as is | Design a genpd driver | absent |
 | TMU / thermal | Port `acpm-tmu.c`, `exynos-acpm-tmu.c` | ACPM IPC, thermal core | Protocol half compiles (patch 0007); thermal driver not ported | Adapt `acpm-tmu.c` to the 6.1 thermal API | in analysis |
 | CPU idle | Generic PSCI cpuidle | Firmware behaviour, DTS idle states | Not tested | Verify on hardware; keep disabled | in analysis |
-| SoC DTSI / beyond2lte DTS | U-Boot fork, S10Plus_Linux, vendor overlays | Clocks, pinctrl, board revision | Minimal SoC DTSI (patch 0010) compiles with `dtc`; no board DTS | Board DTS, schema check, hardware test | in analysis |
+| SoC DTSI / beyond2lte DTS | U-Boot fork, S10Plus_Linux, vendor overlays | Clocks, pinctrl, board revision | Minimal SoC DTSI and beyond2lte DTS (patches 0010-0011) compile with `dtc` | Verify reserved memory, schema check, hardware test | in analysis |
