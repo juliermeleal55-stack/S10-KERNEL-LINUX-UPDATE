@@ -12,7 +12,7 @@ Statuses below describe source-level inventory only. They do not mean hardware h
 | Exynos 9820 SoC description | No `exynos9820.dtsi` in checked 6.1 tree | Develop from verified mainline/vendor evidence |
 | beyond2lte board description | No `exynos9820-beyond2lte.dts` in checked 6.1 tree | Build board DTS only from verified hardware data |
 | DTB build integration | No Exynos 9820 DTB entry in Exynos DT Makefile | Add only after DTS validates |
-| Exynos 9820 clocks | Absent in 6.1; port driver fails to compile (missing core fields and PLL types) | Extend clock core; see DRIVER_MATRIX |
+| Exynos 9820 clocks | Driver added by patches 0003-0005 (manual gating); compile-tested only | DTS, link check, hardware test; see DRIVER_MATRIX |
 | Exynos 9820 SoC drivers | No 9820-specific entry in Samsung SoC Makefile | Audit chip ID, PMU, power domains and related blocks |
 | CPU topology / cpufreq / idle | Not yet audited | Verify Exynos M4, Cortex-A75 and Cortex-A55 support |
 | Interrupt controller / timers | Generic ARM64 drivers exist; board wiring not established | Verify GIC, PSCI and timer descriptions |

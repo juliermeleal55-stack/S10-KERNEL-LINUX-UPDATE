@@ -57,3 +57,9 @@ Patches 0001-0002 add bank data only. Linux 6.1 derives the EINT filter register
 
 ## D013 — gate refinement
 The Milestone 1 gate (no device code before the stock baseline) still applies to DTS and configuration. SoC driver data may be ported earlier when it has pinned provenance, matches the vendor source and is labelled compile-tested only.
+
+## D014 — the kernel is meant to run Android
+Stated by the owner on 2026-12-23, together with the choice to continue on 6.1. D006 still keeps userspace work out of this phase. Known risk: Samsung's Android vendor components were built against the 4.14 kernel interfaces; a booting 6.1 kernel does not imply a working Android.
+
+## D015 — 9820 clocks in manual gating mode
+The auto clock gating settings of the port are removed instead of backporting the newer core support. Expected cost: higher power use. To revisit once clocks work on hardware.

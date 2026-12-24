@@ -13,7 +13,7 @@ its first fatal error, so the lists below are a lower bound.
 |---|---|---|---|---|---|
 | Pinctrl bank data | Port `pinctrl-exynos-arm64.c` (7.4-rc6); cross-checked with vendor 4.14.356 | Samsung pinctrl core | Compiles with patches 0001-0002 | Filter-offset support and suspend/resume | portable (compile-tested) |
 | Wakeup interrupts | 6.1 `pinctrl-exynos.c` | Pinctrl, GIC, DTS | Generic code present; 9820 not exercised | DTS must select a supported wakeup compatible (e.g. `samsung,exynos850-wakeup-eint` fallback) | in analysis |
-| Clock controller (16 CMU compatibles) | Port `clk-exynos9820.c` (7.4-rc6, 3862 lines) | `samsung_cmu_info`, PLL types, `exynos9820.h` | Fails: missing `option_offset`, `gate_dbg_offset`, `auto_clock_gate`, `drcg_offset`, `memclk_offset`; missing `pll_0817x`, `pll_0818x`, `pll_1018x` | Extend Samsung clock core, or strip auto-gating | needs reimplementation (core support) |
+| Clock controller (16 CMU compatibles; 9 register 621 clocks) | Port `clk-exynos9820.c` (7.4-rc6) | Samsung clock core, patches 0003-0005 | Compiles with W=1; full link and hardware not tested | Auto clock gating, DT binding document, clocks for the 7 register-only CMUs, probe `__init` review | portable (compile-tested) |
 | ACPM mailbox | Port `exynos-mailbox.c` | `linux/mailbox/exynos-message.h`, DT binding | Fails: header absent | Backport header and audit mailbox API | in analysis |
 | ACPM IPC | Port `exynos-acpm.c` | Mailbox, firmware SRAM layout | Fails: same header | Backport with mailbox | in analysis |
 | ACPM DVFS | Port `exynos-acpm-dvfs.c`, `clk-acpm.c` | ACPM IPC, newer headers | Fails: `__counted_by_ptr`, `acpm_xfer.rxd` (protocol header mismatch in trial), `linux/device/devres.h` | Backport a consistent ACPM set | in analysis |

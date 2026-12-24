@@ -19,5 +19,8 @@ The example name is a future placeholder, not an existing patch.
 ## Current series (base `bba45698ca6f`)
 1. `0001` — dt-bindings: Exynos9820 pinctrl compatible.
 2. `0002` — pinctrl bank data, without suspend/resume. Compile-tested only.
+3. `0003` — PLL types 0817x, 0818x, 1018x.
+4. `0004` — Exynos9820 clock IDs.
+5. `0005` — Exynos9820 clock driver, without auto clock gating.
 
 Run `scripts/check-patches.sh` on a clean tree to reproduce.

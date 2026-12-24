@@ -21,5 +21,5 @@ done
 
 m() { make -C "$tree" O="$out" ARCH=arm64 CROSS_COMPILE="${CROSS_COMPILE:-aarch64-linux-gnu-}" "$@"; }
 m defconfig   # generic arm64 config, only for compile testing; not a device config
-m -j"$(nproc)" W=1 drivers/pinctrl/samsung/
-echo "OK: patches applied and drivers/pinctrl/samsung compiled"
+m -j"$(nproc)" W=1 drivers/pinctrl/samsung/ drivers/clk/samsung/
+echo "OK: patches applied, Samsung pinctrl and clk directories compiled"
