@@ -15,22 +15,27 @@ Out of scope until the kernel phase is complete: Android 16, One UI, ROM develop
 - Keep the full upstream kernel checkout outside this integration repository.
 - Resolve architecture/source conflicts before editing device code.
 - User works from an Android phone; do not rely on GitHub Actions for compilation.
-- The public `gangg111/S10Plus_Linux` project is an exact-model mainline reference for SM-G975F / beyond2lte, but its source manifest pins Linux v7.2.0; it is not a drop-in source for the fixed Linux 6.1 target.
+- `gangg111/S10Plus_Linux` is a directly relevant SM-G975F mainline bring-up reference, but it is a patch/device-adaptation project pinned to Linux 7.2, not a complete 6.1 source tree.
+- Three complete Samsung/Android Exynos 9820 trees were checked: ExtremeXT, GoRhanHee and CruelKernel. All three are Linux 4.14.113, not 6.1.
+- Preferred vendor-kernel reference: `ExtremeXT/android_kernel_samsung_exynos9820`, because its README explicitly lists SM-G975F / beyond2lte and it has the complete kernel tree layout. Reference only; not the Linux 6.1 base.
+- CruelKernel tree is archived/read-only; secondary reference only.
 
 ## Open conflict
-Select the kernel source base: upstream Linux 6.1 LTS versus Android Common Kernel 6.1. Compare actual Exynos 9820/S10+ support, required drivers, device-tree coverage, build system, maintenance and licensing before deciding. Also determine which patches from the v7.2 S10+ mainline reference can be backported safely to 6.1.
+Choose the actual Linux 6.1 base: upstream Linux 6.1 LTS or ACK 6.1. No complete S10+ Exynos 9820 vendor tree audited so far is already Linux 6.1. Need inspect Linux 6.1 upstream/ACK support and compare subsystem-by-subsystem before deciding.
 
 ## Repository status
-Scaffold and documentation exist. No validated S10+ Linux 6.1 kernel, device tree, defconfig or driver port is established. No final Kconfig fragments are approved.
+Documentation/scaffold only. No validated S10+ Linux 6.1 kernel, device tree, defconfig or driver port is established. No final Kconfig fragments are approved.
 
 ## Work completed this session
-- Found and inspected a public mainline-based Linux port specifically for SM-G975F / beyond2lte.
-- Verified its README reports working display, touch, BCM4375 Wi-Fi, audio, camera path, video decode and partial sensors/fingerprint in its full Droidian image.
-- Inspected its `SOURCES.md`: the pinned kernel base is Linux v7.2.0, with an Exynos 9820 port at `exynos9820-7.2-rc2`; it also lists Samsung/LineageOS 4.14 files used as hardware evidence.
-- Recorded this reference and the version incompatibility in D007. No source code or device configuration was changed.
+- Audited the complete kernel trees from ExtremeXT, GoRhanHee and CruelKernel.
+- Read the top-level Makefile from each: all report VERSION=4, PATCHLEVEL=14, SUBLEVEL=113.
+- Confirmed ExtremeXT explicitly lists SM-G975F / beyond2lte among supported devices.
+- Confirmed CruelKernel is archived.
+- Compared the S10Plus_Linux mainline bring-up repository: directly targets SM-G975F but its pinned Linux source is 7.2 and it is not a full 6.1 tree.
+- Updated D008 in docs/DECISIONS.md. No kernel source or device configuration changed.
 
 ## Exact next action
-Audit the reference project's patch series and source manifest by subsystem. Build a table showing each component, whether Linux 6.1 already contains it, whether the v7.2 port adds it, whether a Samsung 4.14 driver is still needed, and the likely backport risk. Only after this audit, finish the upstream 6.1 versus ACK 6.1 decision.
+Inspect the actual Linux 6.1 upstream and ACK source trees for Exynos 9820 SoC/DTS support and required subsystems. Use the ExtremeXT 4.14.113 tree as a reference inventory, not as the base. Produce a subsystem matrix and then decide upstream 6.1 versus ACK 6.1.
 
 ## Session close checklist
 At the end of each work session, update this file with completed work, changed files, decisions, unresolved conflicts and the exact next action.
