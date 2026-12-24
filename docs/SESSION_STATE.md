@@ -51,12 +51,31 @@ Clean `bba45698ca6f` plus patches 0001-0010, Ubuntu clang 18.1.3 / LLVM (`LLVM=1
 - UFS host: 6.1 `ufs-exynos.c` has no 9820 support. USB: 6.1 lacks the compatibles used by the reference DT.
 - The owner has a PC for gathering information and testing, not for building. Device data (`getprop`, `config.gz`) is expected from the owner.
 
+## Eighth pass (2026-12-24): UFS, USB, thermal, DVFS, power domains, GPU, suspend
+Patches added: 0013-0020 (see `patches/README.md`).
+
+**Checks done** (base `bba45698ca6f`, clang/LLVM 18, reduced config as in the fifth pass):
+- All 20 patches apply with `--whitespace=error`.
+- Full arm64 `Image` links with the driver patches. `W=1` on the touched driver directories: no warnings from ported code (`dwc3/core.c` and `exynos_tmu.c` warn without being modified).
+- Board DTS compiles with `dtc` 1.4.4.
+- `checkpatch --no-tree`: every patch lacks `Signed-off-by`. The one other error (`__initconst`, clock driver) is a line-split false positive. Warnings: mostly long lines in the ported clock driver, plus missing MAINTAINERS and binding documents.
+- Not run: `dt_binding_check`, `dtbs_check`, the updated `check-patches.sh` as a whole.
+
+**Suspend audit: not supported.** Pinctrl has no suspend/resume (EINT filter offsets). The 9820 clock driver defines no register save list that was checked for resume. Mailbox has no PM handling. UFS resume does not restore the HWACG and I/O coherency settings made at init. USB PHY state was not reviewed for resume. Do not enable suspend.
+
+**Not done, with reason**
+- S2MPS19 PMIC/regulators: no 6.1-era source; needs a port from the 4.14 vendor driver.
+- CPU hotplug PMU hooks: the port relies on newer `exynos-pmu` cpuhp infrastructure and a new CPU hotplug state; not backported. Effect on secondary CPU boot and idle is unknown.
+- UFS inline encryption, USB SuperSpeed/Type-C, G3D power sequencing, FlexPMU.
+- CPU idle states stay out of the DTS.
+
+**Needs hardware or logs:** every driver above; OPP and trip values; reserved memory; whether the bootloader leaves the UFS, USB and FMP state these drivers assume.
+
 ## Current blockers
-1. Board DTS is minimal and never booted; its reserved memory is mostly unverified.
-2. PMU CPU hotplug hooks absent; FlexPMU/power domains have no port.
-3. TMU thermal driver, PMIC and regulators not ported.
-4. No DT binding documents for clocks, mailbox or ACPM.
-5. Missing from the owner: board revision and stock config.
+1. Nothing has run on an SM-G975F.
+2. Reserved memory mostly unverified; boot image and DTB format for the stock bootloader unknown.
+3. No PMIC/regulator support; no suspend; no display or GPU power sequencing.
+4. No DT binding documents for the new compatibles.
 
 ## Exact next action
-Backport Exynos9820 support into 6.1 `ufs-exynos.c`. When the owner's device data arrives, check board revision, stock config and memory against patches 0010-0011.
+Compare the OPP, thermal and reserved-memory values with the pinned vendor tree. Then audit S2MPS19 in the vendor source. When the owner's device data arrives, check board revision and stock config.

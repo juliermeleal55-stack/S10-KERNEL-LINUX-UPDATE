@@ -29,5 +29,15 @@ The example name is a future placeholder, not an existing patch.
 10. `0010` — minimal `exynos9820.dtsi`. Compiles with `dtc`; never booted.
 11. `0011` — minimal beyond2lte board DTS and Makefile entry. Compiles with `dtc`; never booted.
 12. `0012` — Exynos9820 UFS PHY. Compile and link tested only.
+13. `0013` — Exynos9820 UFS host (no inline encryption).
+14. `0014` — DTS: UFS.
+15. `0015` — high-speed USB (PHY and DWC3 glue).
+16. `0016` — DTS: USB.
+17. `0017` — Exynos9820 power domains.
+18. `0018` — ACPM TMU thermal driver.
+19. `0019` — DTS: OPPs, thermal zones, power domains.
+20. `0020` — DTS: Mali-G76 node, disabled.
+
+None of 0013-0020 has been tested on hardware. No patch carries a `Signed-off-by`; a person must add it before any upstream submission.
 
 Run `scripts/check-patches.sh` on a clean tree to reproduce.

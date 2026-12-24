@@ -1,0 +1,388 @@
+From c96851fd9b67cfe32cfe864428f0dee629851e06 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 07:56:17 -0300
+Subject: [PATCH] usb: add Exynos9820 high-speed USB support
+
+PHY: add an Exynos850 style UTMI PHY for the exynos990 compatible,
+with 26 MHz reference clock support. DWC3 glue: add the exynos850
+compatible. Code from chiffathefox/exynos-9820-mainline-linux, commit
+ec457b75a109 (GPL-2.0), adapted to 6.1. The HS tuning values are the
+Exynos990 ones the source uses on 9820.
+
+No SuperSpeed, no Type-C role or orientation switching.
+Compiles with W=1. Not tested on hardware.
+---
+ drivers/phy/samsung/phy-exynos5-usbdrd.c | 272 ++++++++++++++++++++++-
+ drivers/usb/dwc3/dwc3-exynos.c           |   9 +
+ 2 files changed, 278 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/phy/samsung/phy-exynos5-usbdrd.c b/drivers/phy/samsung/phy-exynos5-usbdrd.c
+index ca6101ef6..8eb19e254 100644
+--- a/drivers/phy/samsung/phy-exynos5-usbdrd.c
++++ b/drivers/phy/samsung/phy-exynos5-usbdrd.c
+@@ -8,6 +8,7 @@
+  * Author: Vivek Gautam <gautam.vivek@samsung.com>
+  */
+ 
++#include <linux/bitfield.h>
+ #include <linux/clk.h>
+ #include <linux/delay.h>
+ #include <linux/io.h>
+@@ -32,6 +33,7 @@
+ #define EXYNOS5_FSEL_19MHZ2		0x3
+ #define EXYNOS5_FSEL_20MHZ		0x4
+ #define EXYNOS5_FSEL_24MHZ		0x5
++#define EXYNOS5_FSEL_26MHZ		0x6
+ #define EXYNOS5_FSEL_50MHZ		0x7
+ 
+ /* Exynos5: USB 3.0 DRD PHY registers */
+@@ -149,6 +151,49 @@
+ #define KHZ	1000
+ #define MHZ	(KHZ * KHZ)
+ 
++/* Exynos850 style registers, used by Exynos9820 */
++#define EXYNOS850_DRD_LINKCTRL			0x04
++#define LINKCTRL_FORCE_QACT			BIT(8)
++#define LINKCTRL_BUS_FILTER_BYPASS		GENMASK(7, 4)
++#define LINKCTRL_FORCE_PIPE_EN			BIT(16)
++#define LINKCTRL_FORCE_PHYSTATUS		BIT(17)
++#define LINKCTRL_FORCE_RXELECIDLE		BIT(18)
++#define EXYNOS850_DRD_LINKPORT			0x08
++#define LINKPORT_HOST_NUM_U3			GENMASK(19, 16)
++#define EXYNOS850_DRD_CLKRST			0x20
++#define CLKRST_PHY20_SW_POR			BIT(13)
++#define CLKRST_PHY20_SW_POR_SEL			BIT(12)
++#define CLKRST_PHY_SW_RST			BIT(3)
++#define CLKRST_PHY_RESET_SEL			BIT(2)
++#define CLKRST_PORT_RST				BIT(1)
++#define CLKRST_LINK_SW_RST			BIT(0)
++#define EXYNOS850_DRD_SSPPLLCTL			0x30
++#define SSPPLLCTL_FSEL				GENMASK(2, 0)
++#define EXYNOS850_DRD_UTMI			0x50
++#define UTMI_FORCE_VBUSVALID			BIT(5)
++#define UTMI_FORCE_BVALID			BIT(4)
++#define UTMI_DP_PULLDOWN			BIT(3)
++#define UTMI_DM_PULLDOWN			BIT(2)
++#define UTMI_FORCE_SUSPEND			BIT(1)
++#define UTMI_FORCE_SLEEP			BIT(0)
++#define EXYNOS850_DRD_HSP			0x54
++#define HSP_FSV_OUT_EN				BIT(24)
++#define HSP_VBUSVLDEXTSEL			BIT(13)
++#define HSP_VBUSVLDEXT				BIT(12)
++#define HSP_EN_UTMISUSPEND			BIT(9)
++#define HSP_COMMONONN				BIT(8)
++#define EXYNOS850_DRD_HSPPARACON		0x58
++#define HSPPARACON_TXVREF			GENMASK(31, 28)
++#define HSPPARACON_TXRES			GENMASK(22, 21)
++#define HSPPARACON_TXPREEMPAMP			GENMASK(19, 18)
++#define HSPPARACON_SQRX				GENMASK(10, 8)
++#define HSPPARACON_COMPDIS			GENMASK(2, 0)
++#define EXYNOS850_DRD_HSP_TEST			0x5c
++#define HSP_TEST_SIDDQ				BIT(24)
++#define EXYNOS850_DRD_SECPMACTL			0x48
++#define SECPMACTL_PMA_LOW_PWR			BIT(4)
++#define EXYNOS990_PHY_CTRL_USB20		(0x72C)
++
+ enum exynos5_usbdrd_phy_id {
+ 	EXYNOS5_DRDPHY_UTMI,
+ 	EXYNOS5_DRDPHY_PIPE3,
+@@ -170,6 +215,9 @@ struct exynos5_usbdrd_phy_drvdata {
+ 	u32 pmu_offset_usbdrd0_phy;
+ 	u32 pmu_offset_usbdrd1_phy;
+ 	bool has_common_clk_gate;
++	/* NULL and 0 select the Exynos5 behaviour */
++	const struct phy_ops *phy_ops;
++	int n_phys;
+ };
+ 
+ /**
+@@ -245,6 +293,9 @@ static unsigned int exynos5_rate_to_clk(unsigned long rate, u32 *reg)
+ 	case 24 * MHZ:
+ 		*reg = EXYNOS5_FSEL_24MHZ;
+ 		break;
++	case 26 * MHZ:
++		*reg = EXYNOS5_FSEL_26MHZ;
++		break;
+ 	case 50 * MHZ:
+ 		*reg = EXYNOS5_FSEL_50MHZ;
+ 		break;
+@@ -688,7 +739,8 @@ static struct phy *exynos5_usbdrd_phy_xlate(struct device *dev,
+ {
+ 	struct exynos5_usbdrd_phy *phy_drd = dev_get_drvdata(dev);
+ 
+-	if (WARN_ON(args->args[0] >= EXYNOS5_DRDPHYS_NUM))
++	if (WARN_ON(args->args[0] >= EXYNOS5_DRDPHYS_NUM ||
++		    !phy_drd->phys[args->args[0]].phy))
+ 		return ERR_PTR(-ENODEV);
+ 
+ 	return phy_drd->phys[args->args[0]].phy;
+@@ -764,6 +816,216 @@ static int exynos5_usbdrd_phy_clk_handle(struct exynos5_usbdrd_phy *phy_drd)
+ 	return 0;
+ }
+ 
++static void
++exynos5_usbdrd_usb_v3p1_pipe_override(struct exynos5_usbdrd_phy *phy_drd)
++{
++	void __iomem *regs_base = phy_drd->reg_phy;
++	u32 reg;
++
++	/* force pipe3 signal for link */
++	reg = readl(regs_base + EXYNOS850_DRD_LINKCTRL);
++	reg &= ~LINKCTRL_FORCE_PHYSTATUS;
++	reg |= LINKCTRL_FORCE_PIPE_EN | LINKCTRL_FORCE_RXELECIDLE;
++	writel(reg, regs_base + EXYNOS850_DRD_LINKCTRL);
++
++	/* PMA disable */
++	reg = readl(regs_base + EXYNOS850_DRD_SECPMACTL);
++	reg |= SECPMACTL_PMA_LOW_PWR;
++	writel(reg, regs_base + EXYNOS850_DRD_SECPMACTL);
++}
++
++static void exynos850_usbdrd_utmi_init(struct exynos5_usbdrd_phy *phy_drd)
++{
++	void __iomem *regs_base = phy_drd->reg_phy;
++	u32 reg;
++	u32 ss_ports;
++
++	/*
++	 * Disable HWACG (hardware auto clock gating control). This will force
++	 * QACTIVE signal in Q-Channel interface to HIGH level, to make sure
++	 * the PHY clock is not gated by the hardware.
++	 */
++	reg = readl(regs_base + EXYNOS850_DRD_LINKCTRL);
++	reg |= LINKCTRL_FORCE_QACT;
++	writel(reg, regs_base + EXYNOS850_DRD_LINKCTRL);
++
++	reg = readl(regs_base + EXYNOS850_DRD_LINKPORT);
++	ss_ports = FIELD_GET(LINKPORT_HOST_NUM_U3, reg);
++
++	/* Start PHY Reset (POR=high) */
++	reg = readl(regs_base + EXYNOS850_DRD_CLKRST);
++	if (ss_ports) {
++		reg |= CLKRST_PHY20_SW_POR;
++		reg |= CLKRST_PHY20_SW_POR_SEL;
++		reg |= CLKRST_PHY_RESET_SEL;
++	}
++	reg |= CLKRST_PHY_SW_RST;
++	writel(reg, regs_base + EXYNOS850_DRD_CLKRST);
++
++	/* Enable UTMI+ */
++	reg = readl(regs_base + EXYNOS850_DRD_UTMI);
++	reg &= ~(UTMI_FORCE_SUSPEND | UTMI_FORCE_SLEEP | UTMI_DP_PULLDOWN |
++		 UTMI_DM_PULLDOWN);
++	writel(reg, regs_base + EXYNOS850_DRD_UTMI);
++
++	/* Set PHY clock and control HS PHY */
++	reg = readl(regs_base + EXYNOS850_DRD_HSP);
++	reg |= HSP_EN_UTMISUSPEND | HSP_COMMONONN;
++	writel(reg, regs_base + EXYNOS850_DRD_HSP);
++
++	/* Set VBUS Valid and D+ pull-up control by VBUS pad usage */
++	reg = readl(regs_base + EXYNOS850_DRD_LINKCTRL);
++	reg |= FIELD_PREP(LINKCTRL_BUS_FILTER_BYPASS, 0xf);
++	writel(reg, regs_base + EXYNOS850_DRD_LINKCTRL);
++
++	/* No Type-C orientation switch in this tree: force VBUS valid */
++	reg = readl(regs_base + EXYNOS850_DRD_UTMI);
++	reg |= UTMI_FORCE_BVALID | UTMI_FORCE_VBUSVALID;
++	writel(reg, regs_base + EXYNOS850_DRD_UTMI);
++
++	reg = readl(regs_base + EXYNOS850_DRD_HSP);
++	reg |= HSP_VBUSVLDEXT | HSP_VBUSVLDEXTSEL;
++	writel(reg, regs_base + EXYNOS850_DRD_HSP);
++
++	reg = readl(regs_base + EXYNOS850_DRD_SSPPLLCTL);
++	reg &= ~SSPPLLCTL_FSEL;
++	switch (phy_drd->extrefclk) {
++	case EXYNOS5_FSEL_50MHZ:
++		reg |= FIELD_PREP(SSPPLLCTL_FSEL, 7);
++		break;
++	case EXYNOS5_FSEL_26MHZ:
++		reg |= FIELD_PREP(SSPPLLCTL_FSEL, 6);
++		break;
++	case EXYNOS5_FSEL_24MHZ:
++		reg |= FIELD_PREP(SSPPLLCTL_FSEL, 2);
++		break;
++	case EXYNOS5_FSEL_20MHZ:
++		reg |= FIELD_PREP(SSPPLLCTL_FSEL, 1);
++		break;
++	case EXYNOS5_FSEL_19MHZ2:
++		reg |= FIELD_PREP(SSPPLLCTL_FSEL, 0);
++		break;
++	default:
++		dev_warn(phy_drd->dev, "unsupported ref clk: %#.2x\n",
++			 phy_drd->extrefclk);
++		break;
++	}
++	writel(reg, regs_base + EXYNOS850_DRD_SSPPLLCTL);
++
++	/* Exynos990 HS tuning, applied by the source port on 9820 */
++	reg = readl(regs_base + EXYNOS850_DRD_HSPPARACON);
++	reg &= ~(HSPPARACON_TXVREF | HSPPARACON_TXPREEMPAMP |
++		 HSPPARACON_SQRX | HSPPARACON_COMPDIS | HSPPARACON_TXRES);
++	reg |= FIELD_PREP(HSPPARACON_TXVREF, 0xc) |
++	       FIELD_PREP(HSPPARACON_TXPREEMPAMP, 3) |
++	       FIELD_PREP(HSPPARACON_SQRX, 5) |
++	       FIELD_PREP(HSPPARACON_COMPDIS, 7) |
++	       FIELD_PREP(HSPPARACON_TXRES, 1);
++	writel(reg, regs_base + EXYNOS850_DRD_HSPPARACON);
++
++	/* Power up PHY analog blocks */
++	reg = readl(regs_base + EXYNOS850_DRD_HSP_TEST);
++	reg &= ~HSP_TEST_SIDDQ;
++	writel(reg, regs_base + EXYNOS850_DRD_HSP_TEST);
++
++	/* Finish PHY reset (POR=low) */
++	fsleep(10); /* required before doing POR=low */
++	reg = readl(regs_base + EXYNOS850_DRD_CLKRST);
++	if (ss_ports) {
++		reg |= CLKRST_PHY20_SW_POR_SEL;
++		reg &= ~CLKRST_PHY20_SW_POR;
++	}
++	reg &= ~(CLKRST_PHY_SW_RST | CLKRST_PORT_RST);
++	writel(reg, regs_base + EXYNOS850_DRD_CLKRST);
++	fsleep(75); /* required after POR=low for guaranteed PHY clock */
++
++	/* Disable single ended signal out */
++	reg = readl(regs_base + EXYNOS850_DRD_HSP);
++	reg &= ~HSP_FSV_OUT_EN;
++	writel(reg, regs_base + EXYNOS850_DRD_HSP);
++
++	if (ss_ports)
++		exynos5_usbdrd_usb_v3p1_pipe_override(phy_drd);
++
++}
++
++static int exynos850_usbdrd_phy_init(struct phy *phy)
++{
++	struct phy_usb_instance *inst = phy_get_drvdata(phy);
++	struct exynos5_usbdrd_phy *phy_drd = to_usbdrd_phy(inst);
++	int ret;
++
++	ret = clk_prepare_enable(phy_drd->clk);
++	if (ret)
++		return ret;
++
++	inst->phy_cfg->phy_init(phy_drd);
++
++	clk_disable_unprepare(phy_drd->clk);
++
++	return 0;
++}
++
++static int exynos850_usbdrd_phy_exit(struct phy *phy)
++{
++	struct phy_usb_instance *inst = phy_get_drvdata(phy);
++	struct exynos5_usbdrd_phy *phy_drd = to_usbdrd_phy(inst);
++	void __iomem *regs_base = phy_drd->reg_phy;
++	u32 reg;
++	int ret;
++
++	ret = clk_prepare_enable(phy_drd->clk);
++	if (ret)
++		return ret;
++
++	/* Set PHY clock and control HS PHY */
++	reg = readl(regs_base + EXYNOS850_DRD_UTMI);
++	reg &= ~(UTMI_DP_PULLDOWN | UTMI_DM_PULLDOWN);
++	reg |= UTMI_FORCE_SUSPEND | UTMI_FORCE_SLEEP;
++	writel(reg, regs_base + EXYNOS850_DRD_UTMI);
++
++	/* Power down PHY analog blocks */
++	reg = readl(regs_base + EXYNOS850_DRD_HSP_TEST);
++	reg |= HSP_TEST_SIDDQ;
++	writel(reg, regs_base + EXYNOS850_DRD_HSP_TEST);
++
++	/* Link reset */
++	reg = readl(regs_base + EXYNOS850_DRD_CLKRST);
++	reg |= CLKRST_LINK_SW_RST;
++	writel(reg, regs_base + EXYNOS850_DRD_CLKRST);
++	fsleep(10); /* required before doing POR=low */
++	reg &= ~CLKRST_LINK_SW_RST;
++	writel(reg, regs_base + EXYNOS850_DRD_CLKRST);
++
++	clk_disable_unprepare(phy_drd->clk);
++
++	return 0;
++}
++
++static const struct phy_ops exynos850_usbdrd_phy_ops = {
++	.init		= exynos850_usbdrd_phy_init,
++	.exit		= exynos850_usbdrd_phy_exit,
++	.power_on	= exynos5_usbdrd_phy_power_on,
++	.power_off	= exynos5_usbdrd_phy_power_off,
++	.owner		= THIS_MODULE,
++};
++
++static const struct exynos5_usbdrd_phy_config phy_cfg_exynos850[] = {
++	{
++		.id		= EXYNOS5_DRDPHY_UTMI,
++		.phy_isol	= exynos5_usbdrd_phy_isol,
++		.phy_init	= exynos850_usbdrd_utmi_init,
++	},
++};
++
++static const struct exynos5_usbdrd_phy_drvdata exynos990_usbdrd_phy = {
++	.phy_cfg		= phy_cfg_exynos850,
++	.pmu_offset_usbdrd0_phy	= EXYNOS990_PHY_CTRL_USB20,
++	.has_common_clk_gate	= true,
++	.phy_ops		= &exynos850_usbdrd_phy_ops,
++	.n_phys			= 1,
++};
++
+ static const struct exynos5_usbdrd_phy_config phy_cfg_exynos5[] = {
+ 	{
+ 		.id		= EXYNOS5_DRDPHY_UTMI,
+@@ -819,6 +1081,10 @@ static const struct of_device_id exynos5_usbdrd_phy_of_match[] = {
+ 		.compatible = "samsung,exynos7-usbdrd-phy",
+ 		.data = &exynos7_usbdrd_phy
+ 	},
++	{
++		.compatible = "samsung,exynos990-usbdrd-phy",
++		.data = &exynos990_usbdrd_phy
++	},
+ 	{ },
+ };
+ MODULE_DEVICE_TABLE(of, exynos5_usbdrd_phy_of_match);
+@@ -907,9 +1173,9 @@ static int exynos5_usbdrd_phy_probe(struct platform_device *pdev)
+ 
+ 	dev_vdbg(dev, "Creating usbdrd_phy phy\n");
+ 
+-	for (i = 0; i < EXYNOS5_DRDPHYS_NUM; i++) {
++	for (i = 0; i < (drv_data->n_phys ?: EXYNOS5_DRDPHYS_NUM); i++) {
+ 		struct phy *phy = devm_phy_create(dev, NULL,
+-						  &exynos5_usbdrd_phy_ops);
++				drv_data->phy_ops ?: &exynos5_usbdrd_phy_ops);
+ 		if (IS_ERR(phy)) {
+ 			dev_err(dev, "Failed to create usbdrd_phy phy\n");
+ 			return PTR_ERR(phy);
+diff --git a/drivers/usb/dwc3/dwc3-exynos.c b/drivers/usb/dwc3/dwc3-exynos.c
+index 4be6a873b..de2c99c8f 100644
+--- a/drivers/usb/dwc3/dwc3-exynos.c
++++ b/drivers/usb/dwc3/dwc3-exynos.c
+@@ -165,6 +165,12 @@ static const struct dwc3_exynos_driverdata exynos7_drvdata = {
+ 	.suspend_clk_idx = 1,
+ };
+ 
++static const struct dwc3_exynos_driverdata exynos850_drvdata = {
++	.clk_names = { "bus_early", "ref" },
++	.num_clks = 2,
++	.suspend_clk_idx = -1,
++};
++
+ static const struct of_device_id exynos_dwc3_match[] = {
+ 	{
+ 		.compatible = "samsung,exynos5250-dwusb3",
+@@ -175,6 +181,9 @@ static const struct of_device_id exynos_dwc3_match[] = {
+ 	}, {
+ 		.compatible = "samsung,exynos7-dwusb3",
+ 		.data = &exynos7_drvdata,
++	}, {
++		.compatible = "samsung,exynos850-dwusb3",
++		.data = &exynos850_drvdata,
+ 	}, {
+ 	}
+ };
+-- 
+2.43.0
+

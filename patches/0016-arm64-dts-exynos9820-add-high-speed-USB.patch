@@ -1,0 +1,106 @@
+From 0098d7f61b5f04654a99b78a77f4a6cefcb2437b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 07:56:17 -0300
+Subject: [PATCH] arm64: dts: exynos9820: add high-speed USB
+
+FSYS0A clocks, USB PHY and DWC3. Values from chiffathefox/u-boot,
+commit c07be9b63f37. Supplies are left to the dummy regulator, as the
+source uses a dummy until the PMIC is described.
+
+Compiles with dtc. Not tested on hardware.
+---
+ .../boot/dts/exynos/exynos9820-beyond2lte.dts |  8 +++
+ arch/arm64/boot/dts/exynos/exynos9820.dtsi    | 54 ++++++++++++++++++-
+ 2 files changed, 61 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts b/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
+index 099189cf5..0577bc9f5 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
+@@ -125,3 +125,11 @@ &oscclk {
+ &ufs {
+ 	status = "okay";
+ };
++
++&usbdrd_phy {
++	status = "okay";
++};
++
++&usbdrd {
++	status = "okay";
++};
+diff --git a/arch/arm64/boot/dts/exynos/exynos9820.dtsi b/arch/arm64/boot/dts/exynos/exynos9820.dtsi
+index d2eb7b64a..0f05c0d4c 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9820.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9820.dtsi
+@@ -5,7 +5,8 @@
+  * Copyright (c) 2025 chiffathefox <chiffathefoxx@gmail.com>
+  *
+  * Extracted from chiffathefox/u-boot, commit c07be9b63f37. No OPPs, idle
+- * states or thermal; UFS is the only peripheral. Never booted.
++ * states or thermal; UFS and USB are the only
++ * peripherals. Never booted.
+  */
+ 
+ #include <dt-bindings/clock/exynos9820.h>
+@@ -210,6 +211,57 @@ sysreg_apm: syscon@15820000 {
+ 			clocks = <&cmu_apm CLK_GOUT_APM_SYSREG_APM_PCLK>;
+ 		};
+ 
++		cmu_fsys0a: clock-controller@10a00000 {
++			compatible = "samsung,exynos9820-cmu-fsys0a";
++			reg = <0x10a00000 0x10000>;
++			#clock-cells = <1>;
++
++			clock-names = "oscclk",
++				      "usb31drd",
++				      "usbdp_debug";
++			clocks = <&oscclk>,
++				 <&cmu_top CLK_DOUT_CMU_FSYS0A_BUS>,
++				 <&cmu_top CLK_DOUT_CMU_FSYS0A_USBDP_DEBUG>;
++		};
++
++		usbdrd_phy: phy@10b00000 {
++			compatible = "samsung,exynos990-usbdrd-phy";
++			reg = <0x10b00000 0x200>;
++			#phy-cells = <1>;
++
++			clock-names = "phy",
++				      "ref";
++			clocks = <&cmu_fsys0a CLK_GOUT_FSYS0A_USB31DRD_ACLK_PHYCTRL>,
++				 <&oscclk>;
++
++			samsung,pmu-syscon = <&pmu_system_controller>;
++
++			status = "disabled";
++		};
++
++		usbdrd: usb@10c00000 {
++			compatible = "samsung,exynos850-dwusb3";
++			ranges = <0x0 0x10c00000 0x10000>;
++
++			clock-names = "bus_early",
++				      "ref";
++			clocks = <&cmu_fsys0a CLK_GOUT_FSYS0A_USB31DRD_BUS_CLK_EARLY>,
++				 <&cmu_fsys0a CLK_GOUT_FSYS0A_USB31DRD_I_USB31DRD_REF_CLK_40>;
++
++			#address-cells = <1>;
++			#size-cells = <1>;
++
++			status = "disabled";
++
++			usbdrd_dwc3: usb@0 {
++				compatible = "snps,dwc3";
++				reg = <0x0 0x10000>;
++				interrupts = <GIC_SPI 241 IRQ_TYPE_LEVEL_HIGH>;
++				phys = <&usbdrd_phy 0>;
++				phy-names = "usb2-phy";
++			};
++		};
++
+ 		cmu_fsys1: clock-controller@13c00000 {
+ 			compatible = "samsung,exynos9820-cmu-fsys1";
+ 			reg = <0x13c00000 0x10000>;
+-- 
+2.43.0
+

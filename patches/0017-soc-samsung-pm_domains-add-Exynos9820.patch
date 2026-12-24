@@ -1,0 +1,40 @@
+From ec5df87d276e8a41dbe5efc69b5f4e317d4fff57 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 08:00:20 -0300
+Subject: [PATCH] soc: samsung: pm_domains: add Exynos9820
+
+local_pwr_cfg 0x1, from chiffathefox/exynos-9820-mainline-linux,
+commit ec457b75a109. Simple domains only; the G3D sequencing done by the
+vendor kernel is not implemented. Not tested on hardware.
+---
+ drivers/soc/samsung/pm_domains.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/soc/samsung/pm_domains.c b/drivers/soc/samsung/pm_domains.c
+index 1091e4a0e..b03663ff6 100644
+--- a/drivers/soc/samsung/pm_domains.c
++++ b/drivers/soc/samsung/pm_domains.c
+@@ -80,6 +80,10 @@ static const struct exynos_pm_domain_config exynos5433_cfg = {
+ 	.local_pwr_cfg		= 0xf,
+ };
+ 
++static const struct exynos_pm_domain_config exynos9820_cfg = {
++	.local_pwr_cfg		= 0x1,
++};
++
+ static const struct of_device_id exynos_pm_domain_of_match[] = {
+ 	{
+ 		.compatible = "samsung,exynos4210-pd",
+@@ -87,6 +91,9 @@ static const struct of_device_id exynos_pm_domain_of_match[] = {
+ 	}, {
+ 		.compatible = "samsung,exynos5433-pd",
+ 		.data = &exynos5433_cfg,
++	}, {
++		.compatible = "samsung,exynos9820-pd",
++		.data = &exynos9820_cfg,
+ 	},
+ 	{ },
+ };
+-- 
+2.43.0
+

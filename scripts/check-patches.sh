@@ -22,8 +22,12 @@ done
 m() { make -C "$tree" O="$out" ARCH=arm64 CROSS_COMPILE="${CROSS_COMPILE:-aarch64-linux-gnu-}" "$@"; }
 m defconfig   # generic arm64 config, only for compile testing; not a device config
 "$tree"/scripts/config --file "$out"/.config -e MAILBOX -e EXYNOS_MBOX \
-    -e EXYNOS_ACPM_PROTOCOL -e EXYNOS_ACPM_CLK
+    -e EXYNOS_ACPM_PROTOCOL -e EXYNOS_ACPM_CLK \
+    -e EXYNOS_ACPM_THERMAL
 m olddefconfig
 m -j"$(nproc)" W=1 drivers/pinctrl/samsung/ drivers/clk/samsung/ \
-    drivers/mailbox/ drivers/firmware/samsung/
+    drivers/mailbox/ drivers/firmware/samsung/ drivers/soc/samsung/ \
+    drivers/thermal/samsung/ drivers/phy/samsung/ drivers/ufs/host/ \
+    drivers/usb/dwc3/
+m exynos/exynos9820-beyond2lte.dtb
 echo "OK: patches applied and patched directories compiled"

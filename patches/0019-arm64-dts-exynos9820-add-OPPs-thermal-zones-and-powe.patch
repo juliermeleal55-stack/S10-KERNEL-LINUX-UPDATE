@@ -1,0 +1,796 @@
+From 9981923e9543a1913441578699a6e3a9fd63712c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 08:00:21 -0300
+Subject: [PATCH] arm64: dts: exynos9820: add OPPs, thermal zones and power
+ domains
+
+CPU OPP tables, capacities, cooling maps, TMU node, trip points and
+power domain nodes from chiffathefox/u-boot, commit c07be9b63f37. The
+values are the source's and were not checked against vendor data. The
+GPU cooling map is omitted until the GPU is described.
+
+Compiles with dtc. Not tested on hardware.
+---
+ arch/arm64/boot/dts/exynos/exynos9820.dtsi | 683 ++++++++++++++++++++-
+ 1 file changed, 680 insertions(+), 3 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9820.dtsi b/arch/arm64/boot/dts/exynos/exynos9820.dtsi
+index 0f05c0d4c..860913516 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9820.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9820.dtsi
+@@ -4,14 +4,15 @@
+  *
+  * Copyright (c) 2025 chiffathefox <chiffathefoxx@gmail.com>
+  *
+- * Extracted from chiffathefox/u-boot, commit c07be9b63f37. No OPPs, idle
+- * states or thermal; UFS and USB are the only
+- * peripherals. Never booted.
++ * Extracted from chiffathefox/u-boot, commit c07be9b63f37. No idle states.
++ * UFS and USB are the only peripherals. Never booted.
+  */
+ 
+ #include <dt-bindings/clock/exynos9820.h>
+ #include <dt-bindings/clock/samsung,exynos9820-acpm.h>
+ #include <dt-bindings/interrupt-controller/arm-gic.h>
++#include <dt-bindings/thermal/samsung,exynos9820-tmu-top.h>
++#include <dt-bindings/thermal/thermal.h>
+ 
+ / {
+ 	compatible = "samsung,exynos9820";
+@@ -70,6 +71,10 @@ cpu0: cpu@0 {
+ 			reg = <0x0>;
+ 			clocks = <&acpm_ipc EXYNOS9820_CLK_ACPM_DVFS_CPUCL0>;
+ 			enable-method = "psci";
++			#cooling-cells = <2>;
++			capacity-dmips-mhz = <272>;
++			dynamic-power-coefficient = <160>;
++			operating-points-v2 = <&cpucl0_opp_table>;
+ 		};
+ 
+ 		cpu1: cpu@1 {
+@@ -78,6 +83,10 @@ cpu1: cpu@1 {
+ 			reg = <0x1>;
+ 			clocks = <&acpm_ipc EXYNOS9820_CLK_ACPM_DVFS_CPUCL0>;
+ 			enable-method = "psci";
++			#cooling-cells = <2>;
++			capacity-dmips-mhz = <272>;
++			dynamic-power-coefficient = <160>;
++			operating-points-v2 = <&cpucl0_opp_table>;
+ 		};
+ 
+ 		cpu2: cpu@2 {
+@@ -86,6 +95,10 @@ cpu2: cpu@2 {
+ 			reg = <0x2>;
+ 			clocks = <&acpm_ipc EXYNOS9820_CLK_ACPM_DVFS_CPUCL0>;
+ 			enable-method = "psci";
++			#cooling-cells = <2>;
++			capacity-dmips-mhz = <272>;
++			dynamic-power-coefficient = <160>;
++			operating-points-v2 = <&cpucl0_opp_table>;
+ 		};
+ 
+ 		cpu3: cpu@3 {
+@@ -94,6 +107,10 @@ cpu3: cpu@3 {
+ 			reg = <0x3>;
+ 			clocks = <&acpm_ipc EXYNOS9820_CLK_ACPM_DVFS_CPUCL0>;
+ 			enable-method = "psci";
++			#cooling-cells = <2>;
++			capacity-dmips-mhz = <272>;
++			dynamic-power-coefficient = <160>;
++			operating-points-v2 = <&cpucl0_opp_table>;
+ 		};
+ 
+ 		cpu4: cpu@4 {
+@@ -102,6 +119,10 @@ cpu4: cpu@4 {
+ 			reg = <0x4>;
+ 			clocks = <&acpm_ipc EXYNOS9820_CLK_ACPM_DVFS_CPUCL1>;
+ 			enable-method = "psci";
++			#cooling-cells = <2>;
++			capacity-dmips-mhz = <531>;
++			dynamic-power-coefficient = <320>;
++			operating-points-v2 = <&cpucl1_opp_table>;
+ 		};
+ 
+ 		cpu5: cpu@5 {
+@@ -110,6 +131,10 @@ cpu5: cpu@5 {
+ 			reg = <0x5>;
+ 			clocks = <&acpm_ipc EXYNOS9820_CLK_ACPM_DVFS_CPUCL1>;
+ 			enable-method = "psci";
++			#cooling-cells = <2>;
++			capacity-dmips-mhz = <531>;
++			dynamic-power-coefficient = <320>;
++			operating-points-v2 = <&cpucl1_opp_table>;
+ 		};
+ 
+ 		cpu6: cpu@100 {
+@@ -118,6 +143,10 @@ cpu6: cpu@100 {
+ 			reg = <0x100>;
+ 			clocks = <&acpm_ipc EXYNOS9820_CLK_ACPM_DVFS_CPUCL2>;
+ 			enable-method = "psci";
++			#cooling-cells = <2>;
++			capacity-dmips-mhz = <785>;
++			dynamic-power-coefficient = <760>;
++			operating-points-v2 = <&cpucl2_opp_table>;
+ 		};
+ 
+ 		cpu7: cpu@101 {
+@@ -126,9 +155,328 @@ cpu7: cpu@101 {
+ 			reg = <0x101>;
+ 			clocks = <&acpm_ipc EXYNOS9820_CLK_ACPM_DVFS_CPUCL2>;
+ 			enable-method = "psci";
++			#cooling-cells = <2>;
++			capacity-dmips-mhz = <785>;
++			dynamic-power-coefficient = <760>;
++			operating-points-v2 = <&cpucl2_opp_table>;
+ 		};
+ 	};
+ 
++	cpucl0_opp_table: opp-table-0 {
++		compatible = "operating-points-v2";
++		opp-shared;
++
++		opp-442000000 {
++			opp-hz = /bits/ 64 <442000000>;
++			opp-microvolt = <581250>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-546000000 {
++			opp-hz = /bits/ 64 <546000000>;
++			opp-microvolt = <612500>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-650000000 {
++			opp-hz = /bits/ 64 <650000000>;
++			opp-microvolt = <631250>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-806000000 {
++			opp-hz = /bits/ 64 <806000000>;
++			opp-microvolt = <675000>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-949000000 {
++			opp-hz = /bits/ 64 <949000000>;
++			opp-microvolt = <712500>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1053000000 {
++			opp-hz = /bits/ 64 <1053000000>;
++			opp-microvolt = <743750>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1157000000 {
++			opp-hz = /bits/ 64 <1157000000>;
++			opp-microvolt = <775000>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1300000000 {
++			opp-hz = /bits/ 64 <1300000000>;
++			opp-microvolt = <818750>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1456000000 {
++			opp-hz = /bits/ 64 <1456000000>;
++			opp-microvolt = <868750>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1586000000 {
++			opp-hz = /bits/ 64 <1586000000>;
++			opp-microvolt = <918750>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1742000000 {
++			opp-hz = /bits/ 64 <1742000000>;
++			opp-microvolt = <1000000>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1846000000 {
++			opp-hz = /bits/ 64 <1846000000>;
++			opp-microvolt = <1050000>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1950000000 {
++			opp-hz = /bits/ 64 <1950000000>;
++			opp-microvolt = <1093750>;
++			clock-latency-ns = <500000>;
++		};
++	};
++
++	cpucl1_opp_table: opp-table-1 {
++		compatible = "operating-points-v2";
++		opp-shared;
++
++		opp-507000000 {
++			opp-hz = /bits/ 64 <507000000>;
++			opp-microvolt = <587500>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-650000000 {
++			opp-hz = /bits/ 64 <650000000>;
++			opp-microvolt = <606250>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-754000000 {
++			opp-hz = /bits/ 64 <754000000>;
++			opp-microvolt = <631250>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-845000000 {
++			opp-hz = /bits/ 64 <845000000>;
++			opp-microvolt = <650000>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-962000000 {
++			opp-hz = /bits/ 64 <962000000>;
++			opp-microvolt = <662500>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1066000000 {
++			opp-hz = /bits/ 64 <1066000000>;
++			opp-microvolt = <681250>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1222000000 {
++			opp-hz = /bits/ 64 <1222000000>;
++			opp-microvolt = <725000>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1404000000 {
++			opp-hz = /bits/ 64 <1404000000>;
++			opp-microvolt = <756250>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1508000000 {
++			opp-hz = /bits/ 64 <1508000000>;
++			opp-microvolt = <781250>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1586000000 {
++			opp-hz = /bits/ 64 <1586000000>;
++			opp-microvolt = <793750>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1690000000 {
++			opp-hz = /bits/ 64 <1690000000>;
++			opp-microvolt = <818750>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1794000000 {
++			opp-hz = /bits/ 64 <1794000000>;
++			opp-microvolt = <850000>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1898000000 {
++			opp-hz = /bits/ 64 <1898000000>;
++			opp-microvolt = <893750>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-2002000000 {
++			opp-hz = /bits/ 64 <2002000000>;
++			opp-microvolt = <918750>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-2106000000 {
++			opp-hz = /bits/ 64 <2106000000>;
++			opp-microvolt = <956250>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-2210000000 {
++			opp-hz = /bits/ 64 <2210000000>;
++			opp-microvolt = <1006250>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-2314000000 {
++			opp-hz = /bits/ 64 <2314000000>;
++			opp-microvolt = <1056250>;
++			clock-latency-ns = <500000>;
++		};
++	};
++
++	cpucl2_opp_table: opp-table-2 {
++		compatible = "operating-points-v2";
++		opp-shared;
++
++		opp-520000000 {
++			opp-hz = /bits/ 64 <520000000>;
++			opp-microvolt = <587500>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-624000000 {
++			opp-hz = /bits/ 64 <624000000>;
++			opp-microvolt = <600000>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-728000000 {
++			opp-hz = /bits/ 64 <728000000>;
++			opp-microvolt = <606250>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-819000000 {
++			opp-hz = /bits/ 64 <819000000>;
++			opp-microvolt = <618750>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-936000000 {
++			opp-hz = /bits/ 64 <936000000>;
++			opp-microvolt = <637500>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1040000000 {
++			opp-hz = /bits/ 64 <1040000000>;
++			opp-microvolt = <643750>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1144000000 {
++			opp-hz = /bits/ 64 <1144000000>;
++			opp-microvolt = <675000>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1248000000 {
++			opp-hz = /bits/ 64 <1248000000>;
++			opp-microvolt = <687500>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1378000000 {
++			opp-hz = /bits/ 64 <1378000000>;
++			opp-microvolt = <706250>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1456000000 {
++			opp-hz = /bits/ 64 <1456000000>;
++			opp-microvolt = <718750>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1560000000 {
++			opp-hz = /bits/ 64 <1560000000>;
++			opp-microvolt = <743750>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1664000000 {
++			opp-hz = /bits/ 64 <1664000000>;
++			opp-microvolt = <768750>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1820000000 {
++			opp-hz = /bits/ 64 <1820000000>;
++			opp-microvolt = <793750>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-1976000000 {
++			opp-hz = /bits/ 64 <1976000000>;
++			opp-microvolt = <837500>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-2080000000 {
++			opp-hz = /bits/ 64 <2080000000>;
++			opp-microvolt = <868750>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-2236000000 {
++			opp-hz = /bits/ 64 <2236000000>;
++			opp-microvolt = <906250>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-2340000000 {
++			opp-hz = /bits/ 64 <2340000000>;
++			opp-microvolt = <931250>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-2470000000 {
++			opp-hz = /bits/ 64 <2470000000>;
++			opp-microvolt = <987500>;
++			clock-latency-ns = <500000>;
++		};
++
++		opp-2530000000 {
++			opp-hz = /bits/ 64 <2530000000>;
++			opp-microvolt = <1018750>;
++			clock-latency-ns = <500000>;
++		};
++
++		/*
++		 * Mongoose cores can go all the way to 2.73GHz,
++		 * but trying to run all 8 cores at max frequency trips hw
++		 * thermal/overcurrent protection faster than the TMU can react
++		 */
++	};
++
+ 	firmware {
+ 		acpm_ipc: power-management {
+ 			compatible = "samsung,exynos9820-acpm-ipc";
+@@ -178,6 +526,16 @@ sysreg_peris: syscon@10030000 {
+ 			clocks = <&cmu_peris CLK_GOUT_PERIS_SYSREG_PERIS_PCLK>;
+ 		};
+ 
++		tmu_top: thermal-sensor@10090000 {
++			compatible = "samsung,exynos9820-tmu-top";
++			reg = <0x10090000 0x800>;
++			clocks = <&cmu_peris CLK_GOUT_PERIS_TMU_TOP_PCLK>,
++				 <&cmu_peris CLK_GOUT_PERIS_TMU_SUB_PCLK>;
++			interrupts = <GIC_SPI 478 IRQ_TYPE_LEVEL_HIGH>;
++			samsung,acpm-ipc = <&acpm_ipc>;
++			#thermal-sensor-cells = <1>;
++		};
++
+ 		gic: interrupt-controller@10101000 {
+ 			compatible = "arm,cortex-a15-gic", "arm,cortex-a9-gic";
+ 
+@@ -349,6 +707,136 @@ pmu_system_controller: system-controller@15860000 {
+ 			reg = <0x15860000 0x10000>;
+ 		};
+ 
++		pd_aud: power-domain@15861900 {
++			compatible = "samsung,exynos9820-pd";
++			reg = <0x15861900 0x20>;
++			#power-domain-cells = <0>;
++			label = "AUD";
++		};
++
++		pd_npu0: power-domain@15861d00 {
++			compatible = "samsung,exynos9820-pd";
++			reg = <0x15861d00 0x20>;
++			#power-domain-cells = <0>;
++			label = "NPU0";
++		};
++
++		pd_npu1: power-domain@15861d80 {
++			compatible = "samsung,exynos9820-pd";
++			reg = <0x15861d80 0x20>;
++			#power-domain-cells = <0>;
++			power-domains = <&pd_npu0>;
++			label = "NPU1";
++		};
++
++		pd_dpu: power-domain@15861e00 {
++			compatible = "samsung,exynos9820-pd";
++			reg = <0x15861e00 0x20>;
++			#power-domain-cells = <0>;
++			label = "DPU";
++
++			/*
++			 * Disabled until a proper display panel is implemented.
++			 * Make sure to mark pd_isppre as a child after enabling.
++			 */
++			status = "disabled";
++		};
++
++		pd_dspm: power-domain@15861e80 {
++			compatible = "samsung,exynos9820-pd";
++			reg = <0x15861e80 0x20>;
++			#power-domain-cells = <0>;
++			label = "DSPM";
++		};
++
++		pd_dsps: power-domain@15861f00 {
++			compatible = "samsung,exynos9820-pd";
++			reg = <0x15861f00 0x20>;
++			#power-domain-cells = <0>;
++			power-domains = <&pd_dspm>;
++			label = "DSPS";
++		};
++
++		pd_embedded_g3d: power-domain@15862100 {
++			compatible = "samsung,exynos9820-pd";
++			reg = <0x15862100 0x20>;
++			#power-domain-cells = <0>;
++			label = "G3D";
++
++			/*
++			 * Disabed because downstream uses complicated
++			 * poweron procedure. Without it the power domain
++			 * just hangs.
++			 */
++			status = "disabled";
++		};
++
++		pd_fsys0a: power-domain@15862200 {
++			compatible = "samsung,exynos9820-pd";
++			reg = <0x15862200 0x20>;
++			#power-domain-cells = <0>;
++			label = "FSYS0A";
++			status = "disabled";
++		};
++
++		pd_g2d: power-domain@15862300 {
++			compatible = "samsung,exynos9820-pd";
++			reg = <0x15862300 0x20>;
++			#power-domain-cells = <0>;
++			label = "G2D";
++		};
++
++		pd_isphq: power-domain@15862400 {
++			compatible = "samsung,exynos9820-pd";
++			reg = <0x15862400 0x20>;
++			#power-domain-cells = <0>;
++			label = "ISPHQ";
++		};
++
++		pd_isplp: power-domain@15862480 {
++			compatible = "samsung,exynos9820-pd";
++			reg = <0x15862480 0x20>;
++			#power-domain-cells = <0>;
++			label = "ISPLP";
++		};
++
++		pd_isppre: power-domain@15862500 {
++			compatible = "samsung,exynos9820-pd";
++			reg = <0x15862500 0x20>;
++			#power-domain-cells = <0>;
++			/* power-domains = <&pd_dpu>; */
++			label = "ISPPRE";
++		};
++
++		pd_iva: power-domain@15862580 {
++			compatible = "samsung,exynos9820-pd";
++			reg = <0x15862580 0x20>;
++			#power-domain-cells = <0>;
++			label = "IVA";
++		};
++
++		pd_mfc: power-domain@15862600 {
++			compatible = "samsung,exynos9820-pd";
++			reg = <0x15862600 0x20>;
++			#power-domain-cells = <0>;
++			label = "MFC";
++		};
++
++		pd_vts: power-domain@15862a80 {
++			compatible = "samsung,exynos9820-pd";
++			reg = <0x15862a80 0x20>;
++			#power-domain-cells = <0>;
++			label = "VTS";
++		};
++
++		pd_vra2: power-domain@15862b00 {
++			compatible = "samsung,exynos9820-pd";
++			reg = <0x15862b00 0x20>;
++			#power-domain-cells = <0>;
++			power-domains = <&pd_isplp>;
++			label = "VRA2";
++		};
++
+ 		ap2apm_mailbox: mailbox@15900000 {
+ 			compatible = "samsung,exynos9820-mbox",
+ 				     "samsung,exynos850-mbox";
+@@ -392,4 +880,193 @@ timer {
+ 		 */
+ 		clock-frequency = <26000000>;
+ 	};
++
++	thermal-zones {
++		cpucl0-thermal {
++			polling-delay-passive = <50>;
++			polling-delay = <1000>;
++			thermal-sensors = <&tmu_top EXYNOS9820_TMU_TOP_CPUCL0>;
++
++			trips {
++				little_switch_on: little-switch-on {
++					temperature = <75000>;
++					hysteresis = <2000>;
++					type = "passive";
++				};
++
++				little_mitigate: little-mitigate {
++					temperature = <80000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
++				little_hot: little-hot {
++					temperature = <105000>;
++					hysteresis = <5000>;
++					type = "hot";
++				};
++
++				little_critical: little-critical {
++					temperature = <110000>;
++					hysteresis = <2000>;
++					type = "critical";
++				};
++			};
++
++			cooling-maps {
++				map0 {
++					trip = <&little_mitigate>;
++					cooling-device = <&cpu0 2 THERMAL_NO_LIMIT>,
++							 <&cpu1 2 THERMAL_NO_LIMIT>,
++							 <&cpu2 2 THERMAL_NO_LIMIT>,
++							 <&cpu3 2 THERMAL_NO_LIMIT>;
++				};
++			};
++		};
++
++		cpucl1-thermal {
++			polling-delay-passive = <50>;
++			polling-delay = <1000>;
++			thermal-sensors = <&tmu_top EXYNOS9820_TMU_TOP_CPUCL1>;
++
++			trips {
++				mid_switch_on: mid-switch-on {
++					temperature = <75000>;
++					hysteresis = <2000>;
++					type = "passive";
++				};
++
++				mid_mitigate: mid-mitigate {
++					temperature = <83000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
++				mid_hot: mid-hot {
++					temperature = <105000>;
++					hysteresis = <5000>;
++					type = "hot";
++				};
++
++				mid_critical: mid-critical {
++					temperature = <110000>;
++					hysteresis = <2000>;
++					type = "critical";
++				};
++			};
++
++			cooling-maps {
++				map0 {
++					trip = <&mid_mitigate>;
++					cooling-device = <&cpu4 2 THERMAL_NO_LIMIT>,
++							 <&cpu5 2 THERMAL_NO_LIMIT>;
++			       };
++			};
++		};
++
++		cpucl2-thermal {
++			polling-delay-passive = <25>;
++			polling-delay = <1000>;
++			thermal-sensors = <&tmu_top EXYNOS9820_TMU_TOP_CPUCL2>;
++
++			trips {
++				big_switch_on: big-switch-on {
++					temperature = <75000>;
++					hysteresis = <2000>;
++					type = "passive";
++				};
++
++				big_mitigate: big-mitigate {
++					temperature = <83000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
++				big_hotplug: big-hotplug {
++					temperature = <96000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
++				big_hot: big-hot {
++					temperature = <105000>;
++					hysteresis = <5000>;
++					type = "hot";
++				};
++
++				big_critical: big-critical {
++					temperature = <110000>;
++					hysteresis = <2000>;
++					type = "critical";
++				};
++			};
++
++			cooling-maps {
++				map0 {
++					trip = <&big_mitigate>;
++					cooling-device = <&cpu6 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>,
++							 <&cpu7 THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
++				};
++
++				map1 {
++					trip = <&big_hotplug>;
++					/* TODO: use idle injection instead of downscaling to 520MHz */
++					cooling-device = <&cpu6 18 18>,
++							 <&cpu7 18 18>;
++				};
++			};
++		};
++
++		g3d-thermal {
++			polling-delay-passive = <250>;
++			polling-delay = <5000>;
++			thermal-sensors = <&tmu_top EXYNOS9820_TMU_TOP_G3D>;
++
++			trips {
++				g3d_switch_on: mid-switch-on {
++					temperature = <83000>;
++					hysteresis = <2000>;
++					type = "passive";
++				};
++
++				g3d_mitigate: mid-mitigate {
++					temperature = <88000>;
++					hysteresis = <5000>;
++					type = "passive";
++				};
++
++				g3d_hot: g3d-hot {
++					temperature = <100000>;
++					hysteresis = <5000>;
++					type = "hot";
++				};
++
++				g3d_critical: g3d-critical {
++					temperature = <110000>;
++					hysteresis = <2000>;
++					type = "critical";
++				};
++			};
++		};
++
++		isp-thermal {
++			polling-delay-passive = <250>;
++			polling-delay = <5000>;
++			thermal-sensors = <&tmu_top EXYNOS9820_TMU_TOP_ISP>;
++
++			trips {
++				isp_hot: isp-hot {
++					temperature = <100000>;
++					hysteresis = <5000>;
++					type = "hot";
++				};
++
++				isp_critical: isp-critical {
++					temperature = <110000>;
++					hysteresis = <2000>;
++					type = "critical";
++				};
++			};
++		};
++	};
+ };
+-- 
+2.43.0
+

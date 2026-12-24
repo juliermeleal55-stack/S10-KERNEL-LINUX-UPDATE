@@ -18,12 +18,16 @@ its first fatal error, so the lists below are a lower bound. Rows for ported dri
 | ACPM IPC | Port `exynos-acpm.c` (7.4-rc6) | Mailbox, APM SRAM, DTS | Compiles and links with patch 0007; SRAM offset 0x7000 matches vendor DTS | Polling only; hardware test | portable (compile-tested) |
 | ACPM DVFS and clocks | Port plus gangg111 patch 0110 | ACPM IPC, DTS | Compiles and links with patches 0007-0009 | Hardware test of channel 1 and start rates | portable (compile-tested) |
 | ACPM PMIC (protocol only) | Port `exynos-acpm-pmic.c` | ACPM IPC; PMIC MFD and regulator drivers | Compiles with patch 0007 | S2MPS19 drivers not ported | in analysis |
-| CPUFreq / OPPs | Generic `cpufreq-dt` plus ACPM clocks | DTS OPP tables | Clock provider ready to compile; no OPPs or DTS | Source OPP tables, write DTS | in analysis |
+| CPUFreq / OPPs | `cpufreq-dt`, ACPM clocks, OPPs from U-Boot fork | ACPM IPC, TMU for thermal limits | Generic driver built; OPPs in patch 0019 | Check OPPs against vendor tables; hardware test | portable (compile-tested) |
 | PMU (CPU hotplug) | Port `exynos9820-pmu.c` | Newer `exynos-pmu` CPU hotplug hooks (GS101 based) | Fails: `struct exynos_pmu_context` hooks and GS101 macros absent | Backport hooks or rewrite | needs reimplementation |
-| FlexPMU / power domains | Vendor `cal-if` (4.14) | Vendor CAL framework | Not portable as is | Design a genpd driver | absent |
-| TMU / thermal | Port `acpm-tmu.c`, `exynos-acpm-tmu.c` | ACPM IPC, thermal core | Protocol half compiles (patch 0007); thermal driver not ported | Adapt `acpm-tmu.c` to the 6.1 thermal API | in analysis |
+| Power domains | Port `exynos-pm-domains.c` | PMU registers | Compiles and links with patch 0017; nodes in 0019 | G3D sequencing and FlexPMU not ported; unused domains are turned off at boot by genpd, untested | portable (compile-tested) |
+| TMU / thermal | Port `acpm-tmu.c` | ACPM IPC, thermal core, PERIS clocks | Compiles (W=1) and links with patch 0018; zones in 0019 | Polling mode only; trip points unverified; hardware test | portable (compile-tested) |
 | CPU idle | Generic PSCI cpuidle | Firmware behaviour, DTS idle states | Not tested | Verify on hardware; keep disabled | in analysis |
 | UFS PHY | Port `phy-exynos9820-ufs.c` (7.4-rc6) | 6.1 `phy-samsung-ufs`, PMU syscon | Compiles (W=1) and links with patch 0012 | DT node, hardware test | portable (compile-tested) |
-| UFS host | Port `ufs-exynos.c` (7.4-rc6) | UFS core, sysreg, PHY | 6.1 has no 9820 compatible | Backport 9820 callbacks and I/O coherency setup | in analysis |
-| USB (PHY and DWC3) | Port `phy-exynos5-usbdrd.c`, `dwc3-exynos.c` | PMU, clocks, regulators | 6.1 lacks the `exynos990` PHY and `exynos850` DWC3 compatibles used by the reference DT | Backport both | in analysis |
+| UFS host | Port `ufs-exynos.c` (7.4-rc6) | UFS core, FSYS1 sysreg, PHY | Compiles (W=1) and links with patch 0013 | Inline encryption (FMP) not ported; no regulators or pin states; hardware test | portable (compile-tested) |
+| USB high speed | Port `phy-exynos5-usbdrd.c`, `dwc3-exynos.c` | PMU, FSYS0A clocks | Compiles (W=1) and links with patch 0015 | SuperSpeed, Type-C role/orientation, VBUS supply; hardware test | portable (compile-tested) |
+| PMIC and regulators (S2MPS19) | Vendor 4.14 only; port has no S2MPS19 data | ACPM PMIC protocol (patch 0007) | Protocol compiles; no MFD or regulator driver | Write S2MPS19 MFD/regulator support from vendor source | absent |
+| Charger, fuel gauge (MAX77705) | Port `max77705` drivers | I2C/USI, DTS | Not audited against 6.1 | Audit and backport | in analysis |
+| GPU Mali-G76 | 6.1 `panfrost` (has G76, id 0x7001) | G3D power domain, ACPM clock | Driver exists upstream; node in patch 0020, disabled | G3D power-on sequence; userspace needs Mesa, not the Android Mali blob | in analysis |
+| Suspend / resume | All drivers | Pinctrl filters, PMU, drivers | Not supported | See SESSION_STATE | absent |
 | SoC DTSI / beyond2lte DTS | U-Boot fork, S10Plus_Linux, vendor overlays | Clocks, pinctrl, board revision | Minimal SoC DTSI and beyond2lte DTS (patches 0010-0011) compile with `dtc` | Verify reserved memory, schema check, hardware test | in analysis |

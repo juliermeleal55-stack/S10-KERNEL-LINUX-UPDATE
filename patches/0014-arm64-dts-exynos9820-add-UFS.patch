@@ -1,0 +1,143 @@
+From a169ca16a3cd0760eef3aba09bd7b59cee0962e3 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 07:55:07 -0300
+Subject: [PATCH] arm64: dts: exynos9820: add UFS
+
+FSYS1 clocks and sysreg, FSYS1 pinctrl, PMU syscon, UFS PHY and host.
+Values from chiffathefox/u-boot, commit c07be9b63f37. No regulators or
+UFS pin states, as in the source.
+
+Compiles with dtc. Not tested on hardware.
+---
+ .../boot/dts/exynos/exynos9820-beyond2lte.dts |  4 +
+ arch/arm64/boot/dts/exynos/exynos9820.dtsi    | 81 ++++++++++++++++++-
+ 2 files changed, 84 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts b/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
+index 82a56e36f..099189cf5 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
+@@ -121,3 +121,7 @@ el2_earlymem@9fd800000 {
+ &oscclk {
+ 	clock-frequency = <26000000>;
+ };
++
++&ufs {
++	status = "okay";
++};
+diff --git a/arch/arm64/boot/dts/exynos/exynos9820.dtsi b/arch/arm64/boot/dts/exynos/exynos9820.dtsi
+index 3956fb778..d2eb7b64a 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9820.dtsi
++++ b/arch/arm64/boot/dts/exynos/exynos9820.dtsi
+@@ -5,7 +5,7 @@
+  * Copyright (c) 2025 chiffathefox <chiffathefoxx@gmail.com>
+  *
+  * Extracted from chiffathefox/u-boot, commit c07be9b63f37. No OPPs, idle
+- * states, thermal or peripherals. Never booted.
++ * states or thermal; UFS is the only peripheral. Never booted.
+  */
+ 
+ #include <dt-bindings/clock/exynos9820.h>
+@@ -21,6 +21,7 @@ / {
+ 
+ 	aliases {
+ 		pinctrl0 = &pinctrl_alive;
++		pinctrl4 = &pinctrl_fsys1;
+ 	};
+ 
+ 	cpus {
+@@ -209,6 +210,77 @@ sysreg_apm: syscon@15820000 {
+ 			clocks = <&cmu_apm CLK_GOUT_APM_SYSREG_APM_PCLK>;
+ 		};
+ 
++		cmu_fsys1: clock-controller@13c00000 {
++			compatible = "samsung,exynos9820-cmu-fsys1";
++			reg = <0x13c00000 0x10000>;
++			#clock-cells = <1>;
++
++			clock-names = "oscclk",
++				      "bus",
++				      "mmc_card",
++				      "pcie",
++				      "ufs_card",
++				      "ufs_embd";
++			clocks = <&oscclk>,
++				 <&cmu_top CLK_GOUT_CMU_FSYS1_BUS>,
++				 <&cmu_top CLK_GOUT_CMU_FSYS1_MMC_CARD>,
++				 <&cmu_top CLK_GOUT_CMU_FSYS1_PCIE>,
++				 <&cmu_top CLK_GOUT_CMU_FSYS1_UFS_CARD>,
++				 <&cmu_top CLK_GOUT_CMU_FSYS1_UFS_EMBD>;
++			samsung,sysreg = <&sysreg_fsys1>;
++		};
++
++		sysreg_fsys1: syscon@13c10000 {
++			compatible = "samsung,exynos9820-fsys1-sysreg", "syscon";
++			reg = <0x13c10000 0x1200>;
++			clocks = <&cmu_fsys1 CLK_GOUT_FSYS1_SYSREG_FSYS1_PCLK>;
++		};
++
++		pinctrl_fsys1: pinctrl@13c40000 {
++			compatible = "samsung,exynos9820-pinctrl";
++			reg = <0x13c40000 0x1000>;
++			clocks = <&cmu_fsys1 CLK_GOUT_FSYS1_GPIO_FSYS1_PCLK>;
++			clock-names = "pclk";
++			interrupts = <GIC_SPI 251 IRQ_TYPE_LEVEL_HIGH>;
++		};
++
++		ufs: ufs@13d60000 {
++			compatible = "samsung,exynos9820-ufs";
++			reg = <0x13d60000 0x200>,	/* 0: HCI standard */
++			      <0x13d61100 0x200>,	/* 1: Vendor specificed */
++			      <0x13d50000 0x8000>,	/* 2: UNIPRO */
++			      <0x13d70000 0x100>;	/* 3: UFS protector */
++			reg-names = "hci", "vs_hci", "unipro", "ufsp";
++
++			interrupts = <GIC_SPI 249 IRQ_TYPE_LEVEL_HIGH>;
++			clock-names = "core_clk",
++				      "sclk_unipro_main",
++				      "fmp";
++			clocks = <&cmu_fsys1 CLK_GOUT_FSYS1_UFS_EMBD_I_ACLK>,
++				 <&cmu_fsys1 CLK_GOUT_FSYS1_UFS_EMBD_I_CLK_UNIPRO>,
++				 <&cmu_fsys1 CLK_GOUT_FSYS1_UFS_EMBD_I_FMP_CLK>;
++			freq-table-hz = <0 0>,
++					<0 0>,
++					<0 0>;
++
++
++			phys = <&ufs_phy>;
++			phy-names = "ufs-phy";
++
++			dma-coherent;
++			samsung,sysreg = <&sysreg_fsys1 0x700>;
++
++			status = "disabled";
++		};
++
++		ufs_phy: ufs-phy@13d64000 {
++			compatible = "samsung,exynos9820-ufs-phy";
++			reg = <0x13d64000 0x800>;
++			reg-names = "phy-pma";
++			#phy-cells = <0>;
++			samsung,pmu-syscon = <&pmu_system_controller>;
++		};
++
+ 		pinctrl_alive: pinctrl@15850000 {
+ 			compatible = "samsung,exynos9820-pinctrl";
+ 			reg = <0x15850000 0x1000>;
+@@ -218,6 +290,13 @@ wakeup-interrupt-controller {
+ 			};
+ 		};
+ 
++		pmu_system_controller: system-controller@15860000 {
++			compatible = "samsung,exynos9820-pmu",
++				     "samsung,exynos7-pmu",
++				     "syscon";
++			reg = <0x15860000 0x10000>;
++		};
++
+ 		ap2apm_mailbox: mailbox@15900000 {
+ 			compatible = "samsung,exynos9820-mbox",
+ 				     "samsung,exynos850-mbox";
+-- 
+2.43.0
+
