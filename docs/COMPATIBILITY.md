@@ -1,28 +1,33 @@
-# Compatibility tracker
+# Kernel hardware support tracker
 
-All entries begin as **unknown**. Update this table only with source evidence or a repeatable test.
+This tracker concerns Linux 6.1 kernel development for the Samsung Galaxy S10+ SM-G975F (beyond2lte), Exynos 9820. Entries begin as **unknown** and require source evidence or a repeatable kernel-level test.
 
-| Area | Linux 6.1 status | Required evidence / test |
+| Area | Linux 6.1 status | Required evidence |
 |---|---|---|
-| ARM64 boot | Unknown | Successful boot log on SM-G975F |
-| Exynos 9820 SoC | Unknown | Required clock, reset, interrupt and power drivers |
-| Device tree | Not ported | Validated S10+ DTS/DTSI and overlays |
-| Android Binder | Upstream ACK feature; device integration untested | Config and runtime test |
-| Storage / UFS | Unknown | Mount system/vendor and sustained I/O test |
-| Display / DSI / DECON | Unknown | Panel initialization and stable display |
-| GPU | Unknown | Driver/API compatibility and graphics test |
-| Wi-Fi | Unknown | Firmware, driver and connectivity test |
-| Bluetooth | Unknown | Driver, firmware and pairing test |
-| Modem / mobile data | Unknown | Vendor interface and network test |
-| Audio | Unknown | Playback, capture and routing test |
-| Camera / ISP | Unknown | Camera service and sensor test |
-| Sensors | Unknown | Sensor enumeration and readings |
-| Charging / battery | Unknown | Charge state and fuel-gauge test |
-| Thermal / cooling | Unknown | Temperature reporting and throttling test |
-| Suspend / resume | Unknown | Repeated suspend and wake tests |
-| TWRP / recovery | Unknown | Recovery-specific boot and mount test |
-| One UI 9.5 / Android 16 userspace | ACK `android14-6.1` is listed as Android 16-compatible at the GKI platform level; S10+ integration unknown | Verify vendor interface, required kernel features, module ABI/KMI and boot test |
+| ARM64 platform and early boot | Unknown | Architecture support and documented boot path |
+| Exynos 9820 SoC | Unknown | SoC drivers, bindings and dependencies |
+| Device tree | Not ported/verified | S10+ DTS/DTSI derived from verified sources |
+| CPU frequency / idle | Unknown | CPU topology, cpufreq and cpuidle support |
+| Interrupt controller / timers | Unknown | Correct platform drivers and DT description |
+| Clocks / resets / regulators | Unknown | Verified driver and hardware descriptions |
+| Memory / reserved memory / IOMMU | Unknown | Verified memory map and device dependencies |
+| UFS storage | Unknown | Controller driver and hardware description |
+| Display / DSI / DECON | Unknown | Relevant kernel drivers and panel description |
+| GPU | Unknown | Exynos/Mali driver source and interface requirements |
+| USB | Unknown | Controller, PHY and role-switch support |
+| Wi-Fi / Bluetooth | Unknown | Source availability, firmware interface and dependencies |
+| Modem interface | Unknown | Kernel-side interface dependencies |
+| Audio | Unknown | Codec, DSP and machine-driver source |
+| Camera / ISP | Unknown | Kernel driver and firmware-interface inventory |
+| Sensors | Unknown | Sensor and bus driver inventory |
+| Charging / battery | Unknown | Charger, fuel-gauge and power-supply drivers |
+| Thermal / cooling | Unknown | Thermal zones, cooling devices and trip points |
+| Suspend / resume | Unknown | Power-management dependencies and kernel tests |
 
-## Important ABI note
+## Legacy driver and module warning
 
-A Linux version number does not make old vendor modules compatible. Android's published matrix includes `android14-6.1` for Android 16, but GKI/KMI compatibility does not transfer automatically to Samsung's legacy 4.14 vendor modules. Those modules may need source-level porting and rebuilding, replacement, or may not be reusable. One UI 9.5 vendor integration remains unverified.
+The stock S10+ kernel is from the Linux 4.14 generation. Its drivers and out-of-tree modules must not be assumed to work on Linux 6.1. Each component needs source-level review for API changes, dependencies, exported symbols and licensing. Some components may require porting or replacement; others may not be reusable.
+
+## Out of scope in this phase
+
+Android userspace compatibility, One UI, ROM behavior, TWRP/recovery and userspace bugs are intentionally not tracked here.
