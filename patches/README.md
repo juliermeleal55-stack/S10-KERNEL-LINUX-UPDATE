@@ -41,7 +41,9 @@ The example name is a future placeholder, not an existing patch.
 22. `0022` — core power hotplug hooks (reimplemented from the vendor sequences).
 23. `0023` — DTS: CPU interrupt generator, `maxcpus=1`.
 24. `0024` — DTS: PMU software reset and Samsung reboot modes.
+25. `0025` — DTS: alive pin banks, volume and power keys.
+26. `0026` — DTS: UFS disabled for first boot tests.
 
-None of 0013-0024 has been tested on hardware. No patch carries a `Signed-off-by`; a person must add it before any upstream submission.
+None of 0013-0026 has been tested on hardware. No patch carries a `Signed-off-by`; a person must add it before any upstream submission.
 
 Run `scripts/check-patches.sh` on a clean tree to reproduce.

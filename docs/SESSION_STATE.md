@@ -97,6 +97,12 @@ A full arm64 `Image` (generic `defconfig` plus the mailbox, ACPM and TMU options
 - Checks: `scripts/check-patches.sh` passes on a clean tree with 0001-0024; the arm64 `Image` links. Nothing was booted.
 - ramoops and reboot modes need `PSTORE_RAM` and `SYSCON_REBOOT_MODE`; the check script enables them.
 
+## Eleventh pass (2026-12-24): keys, safety, boot plan
+- Patch 0025: volume and power keys, checked against the live device tree. Bixby key left out.
+- Patch 0026: UFS disabled until a boot from RAM works.
+- Thermal and OPP values: the DT trips are at or below the vendor live tree's 115 C hot trip, and the OPP maxima do not exceed 1950/2314/2530 MHz. No change.
+- Wrote `docs/BOOT_PLAN.md`.
+
 ## Current blockers
 1. Nothing has run on an SM-G975F.
 2. No tested way to load this kernel from the stock boot loader. The S10Plus_Linux reference goes through U-Boot.
@@ -104,4 +110,4 @@ A full arm64 `Image` (generic `defconfig` plus the mailbox, ACPM and TMU options
 4. No DT binding documents for the new compatibles.
 
 ## Exact next action
-Decide the boot path (U-Boot chain, image layout, recovery plan) before any flashing. Then add GPIO keys (values confirmed in the live device tree), compare OPP and thermal values with the pinned vendor tree and audit S2MPS19.
+Review and build U-Boot from the S10Plus_Linux patches, make a minimal initramfs, and document the load layout (see `BOOT_PLAN.md`).

@@ -1,0 +1,36 @@
+From d52522d877b73e6d6a296b61da2acf1ede9c3d65 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 09:34:48 -0300
+Subject: [PATCH] arm64: dts: exynos: beyond2lte: keep UFS off for first boot
+ tests
+
+The UFS host support is untested. Leave the controller disabled so that a
+test kernel running from RAM does not touch the phone's storage.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01D5PonjyYv5tevqA75Ftq3D
+---
+ arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts b/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
+index 8164d9852..1ed474c8a 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
+@@ -176,8 +176,12 @@ &oscclk {
+ 	clock-frequency = <26000000>;
+ };
+ 
++/*
++ * The UFS host driver has never run on hardware and this is the storage that
++ * holds the owner's data. Keep it off until a boot from RAM has worked.
++ */
+ &ufs {
+-	status = "okay";
++	status = "disabled";
+ };
+ 
+ &usbdrd_phy {
+-- 
+2.43.0
+
