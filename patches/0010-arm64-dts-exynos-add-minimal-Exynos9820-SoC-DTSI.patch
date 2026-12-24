@@ -1,4 +1,4 @@
-From bcb21d44989d00fb5c197ee49a89c5625efe6bf5 Mon Sep 17 00:00:00 2001
+From 0851039ab7558edc117de18a599ae47b01c077b6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 23:14:40 -0300
 Subject: [PATCH] arm64: dts: exynos: add minimal Exynos9820 SoC DTSI
@@ -6,10 +6,11 @@ Subject: [PATCH] arm64: dts: exynos: add minimal Exynos9820 SoC DTSI
 CPUs, PSCI, GIC, ARMv8 timer, TOP/PERIS/APM clocks, ALIVE pinctrl,
 mailbox, APM SRAM and ACPM. Node values are taken from
 chiffathefox/u-boot, commit c07be9b63f37 (GPL-2.0 OR BSD-3-Clause).
-OPPs, idle states, thermal, MCT and peripherals are left out.
+The GIC node is named after its first reg address. OPPs, idle states,
+thermal, MCT and peripherals are left out.
 
-Checked with cpp only (includes, macros, label references). Not built
-with dtc, not validated against bindings, never booted.
+Compiles with dtc 1.4.4 through a throwaway board file. Not validated
+against binding schemas, never booted.
 ---
  arch/arm64/boot/dts/exynos/exynos9820.dtsi | 264 +++++++++++++++++++++
  1 file changed, 264 insertions(+)
@@ -17,7 +18,7 @@ with dtc, not validated against bindings, never booted.
 
 diff --git a/arch/arm64/boot/dts/exynos/exynos9820.dtsi b/arch/arm64/boot/dts/exynos/exynos9820.dtsi
 new file mode 100644
-index 0000000..4e7bdbb
+index 0000000..3956fb7
 --- /dev/null
 +++ b/arch/arm64/boot/dts/exynos/exynos9820.dtsi
 @@ -0,0 +1,264 @@
@@ -199,7 +200,7 @@ index 0000000..4e7bdbb
 +			clocks = <&cmu_peris CLK_GOUT_PERIS_SYSREG_PERIS_PCLK>;
 +		};
 +
-+		gic: interrupt-controller@10100000 {
++		gic: interrupt-controller@10101000 {
 +			compatible = "arm,cortex-a15-gic", "arm,cortex-a9-gic";
 +
 +			#interrupt-cells = <3>;

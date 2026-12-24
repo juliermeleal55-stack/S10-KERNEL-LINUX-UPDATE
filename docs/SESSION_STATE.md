@@ -30,12 +30,21 @@ Linux 6.1 kernel for Samsung Galaxy S10+ SM-G975F (beyond2lte), Exynos 9820, ARM
 - **Not** checked: `dtc`/`dtbs` (no `flex` in the session), bindings, hardware.
 - Seen in the U-Boot fork and not yet audited: `exynos9820-beyond2lte.dts`, `-common`, `-pinctrl` and `-tmu` files.
 
+## Fifth pass (2026-12-23): validation
+Clean `bba45698ca6f` plus patches 0001-0010, Ubuntu clang 18.1.3 / LLVM (`LLVM=1 ARCH=arm64`).
+- All patches apply with `--whitespace=error`.
+- Full arm64 `Image` built and linked (24 MB), no warnings in the log. Config: `defconfig` with other ARCH_* platforms, modules, DRM, sound, media, WLAN, wireless, Bluetooth, Ethernet, virtualization and debug info off; mailbox and ACPM options on.
+- `W=1` rebuild of `drivers/{pinctrl,clk}/samsung`, `drivers/mailbox`, `drivers/firmware/samsung`: no warnings.
+- `exynos9820.dtsi` compiles with `dtc` 1.4.4 (older than the tree's own) through a throwaway `.dts`, no warnings after renaming the GIC node.
+- Workarounds, because `flex` was missing: config generated with Kconfiglib (`modules` keyword read as `option modules`), `CONFIG_DTC` dropped from `auto.conf`, `dtc` built from the v4.14 sources. A normal toolchain with `flex` needs none of these; rerun `scripts/check-patches.sh` there to confirm.
+- **Not** validated: binding schemas, any behaviour on hardware. The image was never booted.
+
 ## Current blockers
-1. SoC DTSI is unvalidated and there is no board DTS, so nothing can probe on the phone yet.
+1. There is no board DTS, so nothing can probe on the phone yet.
 2. PMU CPU hotplug hooks absent; FlexPMU/power domains have no port.
 3. TMU thermal driver, PMIC and regulators not ported.
 4. No DT binding documents for clocks, mailbox or ACPM.
 5. Missing from the owner: board revision and stock config.
 
 ## Exact next action
-On a machine with `flex`: include `exynos9820.dtsi` from a throwaway `.dts`, run `dtc` in the 6.1 tree and fix what it reports. Then audit the beyond2lte and common files of the U-Boot fork (memory, reserved memory, board revision) before writing the board DTS.
+Audit `exynos9820-beyond2lte.dts` and `exynos9820-common.dtsi` of the U-Boot fork (memory, reserved memory, board revision), then draft the board DTS and compile it with `dtc`.

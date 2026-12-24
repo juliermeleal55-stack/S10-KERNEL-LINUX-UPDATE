@@ -26,6 +26,6 @@ The example name is a future placeholder, not an existing patch.
 7. `0007` — ACPM protocol.
 8. `0008` — ACPM clocks.
 9. `0009` — 9820 DVFS channel and start rates (from gangg111 patch 0110).
-10. `0010` — minimal `exynos9820.dtsi`. Checked with `cpp` only; no `dtc` run.
+10. `0010` — minimal `exynos9820.dtsi`. Compiles with `dtc`; never booted.
 
 Run `scripts/check-patches.sh` on a clean tree to reproduce.
