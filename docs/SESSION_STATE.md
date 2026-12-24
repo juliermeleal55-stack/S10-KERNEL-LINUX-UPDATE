@@ -111,3 +111,22 @@ A full arm64 `Image` (generic `defconfig` plus the mailbox, ACPM and TMU options
 
 ## Exact next action
 Review and build U-Boot from the S10Plus_Linux patches, make a minimal initramfs, and document the load layout (see `BOOT_PLAN.md`).
+
+## Twelfth pass (2026-12-24): stage 1 of One UI, Linux side
+Goal: the first-boot test initramfs from `docs/BOOT_PLAN.md`. Nothing was run and nothing was flashed.
+
+**Done**
+- Checked that `FB_SIMPLE`, `FRAMEBUFFER_CONSOLE`, `BLK_DEV_INITRD`, `PSTORE_RAM`, `KEYBOARD_GPIO` and `SYSCON_REBOOT_MODE` exist in the 6.1.196 Kconfig. Their help text was not read and their dependencies were not solved; that needs a real config run.
+- Added `initramfs/`: `init.c` and `start.S` (freestanding aarch64 PID 1, raw syscalls, no libc), `mkcpio.py` (newc archive with `/dev`, `/dev/console` (5:1), `/proc`, `/sys`, `/init`), and `build.sh`.
+- The build works here with clang 18 and ld.lld. The ELF is AArch64, static, and has no undefined symbols. The cpio entries were read back and match.
+
+**Not done / not tested**
+- No BusyBox. `git.busybox.net` is refused by the sandbox proxy, and `cpio` is not installed. The init prints a banner and loops on `nanosleep`; it mounts nothing and runs no shell.
+- Not run under QEMU (not installed). Nothing has been booted on SM-G975F.
+- The `/init` banner says "Nothing is validated" on purpose.
+
+**Changed files:** `initramfs/init.c`, `initramfs/start.S`, `initramfs/mkcpio.py`, `initramfs/build.sh`, `docs/SESSION_STATE.md`, `docs/DRIVER_MATRIX.md`.
+
+**Still missing for stage 1**
+- Kernel config fragment with the six symbols, built with a full `Image` (not done in this pass).
+- Reviewed U-Boot build and the load layout (the same blocker as before).

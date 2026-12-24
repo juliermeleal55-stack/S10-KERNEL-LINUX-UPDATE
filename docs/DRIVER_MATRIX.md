@@ -31,3 +31,4 @@ its first fatal error, so the lists below are a lower bound. Rows for ported dri
 | GPU Mali-G76 | 6.1 `panfrost` (has G76, id 0x7001) | G3D power domain, ACPM clock | Driver exists upstream; node in patch 0020, disabled | G3D power-on sequence; userspace needs Mesa, not the Android Mali blob | in analysis |
 | Suspend / resume | All drivers | Pinctrl filters, PMU, drivers | Not supported | See SESSION_STATE | absent |
 | SoC DTSI / beyond2lte DTS | U-Boot fork, S10Plus_Linux, vendor overlays | Clocks, pinctrl, board revision | Minimal SoC DTSI and beyond2lte DTS (patches 0010-0011) compile with `dtc`; memory map and ramoops from the phone (0021) | Verify remaining reserved memory, schema check, hardware test | in analysis |
+| First-boot test init (`initramfs/`) | Written here (freestanding, no libc) | aarch64 clang, ld.lld | Builds and links; cpio layout read back | Not run; no shell or mounts; needs the boot path in `BOOT_PLAN.md` | in analysis (not run) |
