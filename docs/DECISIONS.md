@@ -43,3 +43,11 @@ No source base is approved until this comparison is documented.
 **Decision:** Android userspace, ROMs, One UI, TWRP/recovery and their bugs are out of scope until the kernel-development phase is complete.
 
 **Reason:** avoid mixing kernel bring-up with userspace and recovery integration.
+
+## D007 — S10+ mainline port as a technical reference
+
+**Decision:** use `gangg111/S10Plus_Linux` as a hardware and driver research reference only; do not copy its kernel patches wholesale into this Linux 6.1 project.
+
+**Evidence:** its source manifest pins the mainline base to Linux v7.2.0 and references an Exynos 9820 mainline port on branch `exynos9820-7.2-rc2`. That is newer than the project's fixed Linux 6.1 target, so its patches are not presumed to apply cleanly or be API-compatible.
+
+**Next requirement:** identify which device-support components are already in Linux 6.1, which are added by the v7.2 port, and which Samsung downstream drivers would need independent backporting. Preserve provenance and licensing for every reused patch.
