@@ -4,29 +4,42 @@
 
 **Decision:** target only Samsung Galaxy S10+ SM-G975F, codename `beyond2lte`, Exynos 9820.
 
-**Reason:** avoid mixing device trees and hardware variants before the first target boots.
+**Reason:** avoid mixing device trees and hardware variants before the target hardware support is understood.
 
-## D002 — Android kernel base
+## D002 — kernel version
 
-**Decision:** keep Android Common Kernel `android14-6.1`, obtained through manifest branch `common-android14-6.1`, as the candidate base for the Linux 6.1 project.
+**Decision:** Linux 6.1 is the required kernel-version target.
 
-**Reason:** Android's published compatibility matrix lists `android14-6.1` as supported on Android 16. This preserves the Linux 6.1 target without requiring a move to 6.12 solely because the userspace is Android 16.
+**Status:** fixed project requirement.
 
-**Caveats:**
-- The published compatibility applies to the relevant GKI/KMI model; it does not make Samsung's legacy 4.14 vendor modules compatible with this kernel.
-- ACK is generic and does not provide S10+ board support or Exynos 9820 drivers automatically.
-- The exact One UI 9.5 vendor interface and required kernel features still need to be inventoried before this base is finalized.
+## D003 — kernel base selection
 
-**Status:** candidate retained; device/vendor compatibility remains unverified.
+**Decision:** unresolved. Compare upstream Linux 6.1 LTS with Android Common Kernel (ACK) 6.1 before choosing the source base.
 
-## D003 — source storage
+**Reason:** the current phase is kernel development only. Android 16, One UI, ROM integration and recovery compatibility are not selection criteria in this phase.
 
-**Decision:** keep the full ACK checkout outside this small integration repository.
+**Required comparison:**
+- Exynos 9820 and S10+ hardware support available in each source.
+- Required Samsung downstream driver availability and porting effort.
+- ARM64 platform support, device-tree support and build-system requirements.
+- Source revision, maintenance status and license provenance.
 
-**Reason:** upstream source and build outputs are large. This repository tracks device-specific work, notes, configs and patches.
+No source base is approved until this comparison is documented.
 
-## D004 — no guessed hardware data
+## D004 — source storage
+
+**Decision:** keep the full upstream kernel checkout outside this integration repository.
+
+**Reason:** upstream source and build outputs are large. This repository tracks device-specific work, notes, configurations and patches.
+
+## D005 — no guessed hardware data
 
 **Decision:** do not add placeholder DTS values, GPIOs, regulators, clocks, pinctrl settings or fake defconfigs.
 
-**Reason:** incorrect hardware descriptions can prevent boot or break hardware functionality.
+**Reason:** incorrect hardware descriptions can prevent hardware initialization or cause unstable behavior.
+
+## D006 — scope separation
+
+**Decision:** Android userspace, ROMs, One UI, TWRP/recovery and their bugs are out of scope until the kernel-development phase is complete.
+
+**Reason:** avoid mixing kernel bring-up with userspace and recovery integration.
