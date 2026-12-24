@@ -1,16 +1,21 @@
 # Build system
 
-The planned base is ACK `android14-6.1`. The Android build-system reference lists Kleaf/Bazel support for this branch; the legacy `build/build.sh` path is not the supported build method for Android 14-and-newer common kernel branches.
+## Selected source
+- Repository: https://github.com/gregkh/linux
+- Branch: `linux-6.1.y`
+- Version observed during initial audit: Linux 6.1.196
+- Architecture target: ARM64
 
-Do not add a device build target until the upstream checkout has been inspected.
+The full kernel checkout stays outside this integration repository. Record the exact commit SHA whenever the source is fetched; the stable branch advances over time.
 
-Future work:
-- identify the correct ARM64 Kleaf target;
-- add the smallest device-specific build definition;
-- define required DTB/DTBO outputs;
-- define module build and installation rules;
-- make output reproducible and record tool versions.
+## Build status
+No device build target or defconfig is approved yet. The first task is source and platform inventory, not compilation.
 
-References:
-- https://source.android.com/docs/setup/reference/bazel-support
-- https://source.android.com/docs/setup/build/building-kernels
+## Future work
+- identify the generic ARM64 build target and required toolchain;
+- add device-specific DTS/DTSI only after hardware data is verified;
+- define DTB/DTBO outputs after the board description exists;
+- inventory modules and firmware dependencies;
+- establish a reproducible build environment and record tool versions.
+
+Do not assume Android Kleaf/Bazel definitions from ACK apply to the selected upstream stable tree. Do not create a guessed device build target.
