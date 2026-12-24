@@ -8,11 +8,16 @@
 
 ## D002 — Android kernel base
 
-**Decision:** investigate Android Common Kernel `android14-6.1`, obtained through manifest branch `common-android14-6.1`.
+**Decision:** keep Android Common Kernel `android14-6.1`, obtained through manifest branch `common-android14-6.1`, as the candidate base for the Linux 6.1 project.
 
-**Reason:** use an Android-maintained 6.1 base rather than trying to turn a Samsung 4.14 tree into a 6.1 tree by changing version strings.
+**Reason:** Android's published compatibility matrix lists `android14-6.1` as supported on Android 16. This preserves the Linux 6.1 target without requiring a move to 6.12 solely because the userspace is Android 16.
 
-**Caveat:** ACK is generic. It does not provide S10+ board support or Samsung proprietary drivers automatically.
+**Caveats:**
+- The published compatibility applies to the relevant GKI/KMI model; it does not make Samsung's legacy 4.14 vendor modules compatible with this kernel.
+- ACK is generic and does not provide S10+ board support or Exynos 9820 drivers automatically.
+- The exact One UI 9.5 vendor interface and required kernel features still need to be inventoried before this base is finalized.
+
+**Status:** candidate retained; device/vendor compatibility remains unverified.
 
 ## D003 — source storage
 
