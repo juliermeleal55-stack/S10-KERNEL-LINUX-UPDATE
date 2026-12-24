@@ -24,12 +24,18 @@ Linux 6.1 kernel for Samsung Galaxy S10+ SM-G975F (beyond2lte), Exynos 9820, ARM
 - The `__refdata`/`__init` probe pattern in the clock driver matches `clk-exynos850.c` in 6.1; left unchanged.
 - Added mailbox, ACPM protocol and ACPM clocks. The port used DVFS channel 0 and no start rate; gangg111 reports channel 1 and a zero FREQ_GET on hardware (patch 0009). The vendor DTS names channel 5, which is interrupt driven.
 
+## Fourth pass (2026-12-23)
+- Added patch 0010: minimal `exynos9820.dtsi`, extracted from the pinned U-Boot fork.
+- Checked: preprocesses with `cpp` against the clock headers of patches 0004/0008; every label reference resolves.
+- **Not** checked: `dtc`/`dtbs` (no `flex` in the session), bindings, hardware.
+- Seen in the U-Boot fork and not yet audited: `exynos9820-beyond2lte.dts`, `-common`, `-pinctrl` and `-tmu` files.
+
 ## Current blockers
-1. No SoC or board DTS, so nothing added here can probe on the phone.
+1. SoC DTSI is unvalidated and there is no board DTS, so nothing can probe on the phone yet.
 2. PMU CPU hotplug hooks absent; FlexPMU/power domains have no port.
 3. TMU thermal driver, PMIC and regulators not ported.
 4. No DT binding documents for clocks, mailbox or ACPM.
 5. Missing from the owner: board revision and stock config.
 
 ## Exact next action
-Write a minimal `exynos9820.dtsi` (CPUs, GIC, timer, PSCI, then clock, pinctrl, mailbox, ACPM nodes) from pinned sources, with every value traced, and validate it with `dtbs`.
+On a machine with `flex`: include `exynos9820.dtsi` from a throwaway `.dts`, run `dtc` in the 6.1 tree and fix what it reports. Then audit the beyond2lte and common files of the U-Boot fork (memory, reserved memory, board revision) before writing the board DTS.

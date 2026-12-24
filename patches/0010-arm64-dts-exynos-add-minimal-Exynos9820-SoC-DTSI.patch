@@ -1,0 +1,290 @@
+From bcb21d44989d00fb5c197ee49a89c5625efe6bf5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 23:14:40 -0300
+Subject: [PATCH] arm64: dts: exynos: add minimal Exynos9820 SoC DTSI
+
+CPUs, PSCI, GIC, ARMv8 timer, TOP/PERIS/APM clocks, ALIVE pinctrl,
+mailbox, APM SRAM and ACPM. Node values are taken from
+chiffathefox/u-boot, commit c07be9b63f37 (GPL-2.0 OR BSD-3-Clause).
+OPPs, idle states, thermal, MCT and peripherals are left out.
+
+Checked with cpp only (includes, macros, label references). Not built
+with dtc, not validated against bindings, never booted.
+---
+ arch/arm64/boot/dts/exynos/exynos9820.dtsi | 264 +++++++++++++++++++++
+ 1 file changed, 264 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/exynos/exynos9820.dtsi
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9820.dtsi b/arch/arm64/boot/dts/exynos/exynos9820.dtsi
+new file mode 100644
+index 0000000..4e7bdbb
+--- /dev/null
++++ b/arch/arm64/boot/dts/exynos/exynos9820.dtsi
+@@ -0,0 +1,264 @@
++// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
++/*
++ * Samsung Exynos9820 SoC device tree source, minimal subset
++ *
++ * Copyright (c) 2025 chiffathefox <chiffathefoxx@gmail.com>
++ *
++ * Extracted from chiffathefox/u-boot, commit c07be9b63f37. No OPPs, idle
++ * states, thermal or peripherals. Never booted.
++ */
++
++#include <dt-bindings/clock/exynos9820.h>
++#include <dt-bindings/clock/samsung,exynos9820-acpm.h>
++#include <dt-bindings/interrupt-controller/arm-gic.h>
++
++/ {
++	compatible = "samsung,exynos9820";
++	#address-cells = <2>;
++	#size-cells = <1>;
++
++	interrupt-parent = <&gic>;
++
++	aliases {
++		pinctrl0 = &pinctrl_alive;
++	};
++
++	cpus {
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		cpu-map {
++			cluster0 {
++				core0 {
++					cpu = <&cpu0>;
++				};
++				core1 {
++					cpu = <&cpu1>;
++				};
++				core2 {
++					cpu = <&cpu2>;
++				};
++				core3 {
++					cpu = <&cpu3>;
++				};
++			};
++
++			cluster1 {
++				core0 {
++					cpu = <&cpu4>;
++				};
++				core1 {
++					cpu = <&cpu5>;
++				};
++			};
++
++			cluster2 {
++				core0 {
++					cpu = <&cpu6>;
++				};
++				core1 {
++					cpu = <&cpu7>;
++				};
++			};
++		};
++
++		cpu0: cpu@0 {
++			device_type = "cpu";
++			compatible = "arm,cortex-a55";
++			reg = <0x0>;
++			clocks = <&acpm_ipc EXYNOS9820_CLK_ACPM_DVFS_CPUCL0>;
++			enable-method = "psci";
++		};
++
++		cpu1: cpu@1 {
++			device_type = "cpu";
++			compatible = "arm,cortex-a55";
++			reg = <0x1>;
++			clocks = <&acpm_ipc EXYNOS9820_CLK_ACPM_DVFS_CPUCL0>;
++			enable-method = "psci";
++		};
++
++		cpu2: cpu@2 {
++			device_type = "cpu";
++			compatible = "arm,cortex-a55";
++			reg = <0x2>;
++			clocks = <&acpm_ipc EXYNOS9820_CLK_ACPM_DVFS_CPUCL0>;
++			enable-method = "psci";
++		};
++
++		cpu3: cpu@3 {
++			device_type = "cpu";
++			compatible = "arm,cortex-a55";
++			reg = <0x3>;
++			clocks = <&acpm_ipc EXYNOS9820_CLK_ACPM_DVFS_CPUCL0>;
++			enable-method = "psci";
++		};
++
++		cpu4: cpu@4 {
++			device_type = "cpu";
++			compatible = "arm,cortex-a75";
++			reg = <0x4>;
++			clocks = <&acpm_ipc EXYNOS9820_CLK_ACPM_DVFS_CPUCL1>;
++			enable-method = "psci";
++		};
++
++		cpu5: cpu@5 {
++			device_type = "cpu";
++			compatible = "arm,cortex-a75";
++			reg = <0x5>;
++			clocks = <&acpm_ipc EXYNOS9820_CLK_ACPM_DVFS_CPUCL1>;
++			enable-method = "psci";
++		};
++
++		cpu6: cpu@100 {
++			device_type = "cpu";
++			compatible = "samsung,mongoose-m4";
++			reg = <0x100>;
++			clocks = <&acpm_ipc EXYNOS9820_CLK_ACPM_DVFS_CPUCL2>;
++			enable-method = "psci";
++		};
++
++		cpu7: cpu@101 {
++			device_type = "cpu";
++			compatible = "samsung,mongoose-m4";
++			reg = <0x101>;
++			clocks = <&acpm_ipc EXYNOS9820_CLK_ACPM_DVFS_CPUCL2>;
++			enable-method = "psci";
++		};
++	};
++
++	firmware {
++		acpm_ipc: power-management {
++			compatible = "samsung,exynos9820-acpm-ipc";
++			#clock-cells = <1>;
++
++			mboxes = <&ap2apm_mailbox>;
++			shmem = <&apm_sram>;
++		};
++	};
++
++	oscclk: osc-clock {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++		clock-output-names = "oscclk";
++	};
++
++	psci {
++		/* PSCI advertises 0.2+ but AFFINITY_INFO is broken */
++		compatible = "arm,psci";
++		method = "smc";
++		cpu_suspend = <0xc4000001>;
++		cpu_off = <0x84000002>;
++		cpu_on = <0xc4000003>;
++	};
++
++	soc: soc@0 {
++		compatible = "simple-bus";
++		#address-cells = <1>;
++		#size-cells = <1>;
++		ranges = <0x0 0x0 0x0 0x20000000>;
++
++		cmu_peris: clock-controller@10020000 {
++			compatible = "samsung,exynos9820-cmu-peris";
++			reg = <0x10020000 0x10000>;
++			#clock-cells = <1>;
++
++			clock-names = "oscclk",
++				      "bus";
++			clocks = <&oscclk>,
++				 <&cmu_top CLK_DOUT_CMU_PERIS_BUS>;
++			samsung,sysreg = <&sysreg_peris>;
++		};
++
++		sysreg_peris: syscon@10030000 {
++			compatible = "samsung,exynos9820-peris-sysreg", "syscon";
++			reg = <0x10030000 0x10000>;
++			clocks = <&cmu_peris CLK_GOUT_PERIS_SYSREG_PERIS_PCLK>;
++		};
++
++		gic: interrupt-controller@10100000 {
++			compatible = "arm,cortex-a15-gic", "arm,cortex-a9-gic";
++
++			#interrupt-cells = <3>;
++			#address-cells = <0>;
++
++			interrupt-controller;
++			reg = <0x10101000 0x1000>,
++			      <0x10102000 0x1000>,
++			      <0x10104000 0x2000>,
++			      <0x10106000 0x2000>;
++			interrupts = <GIC_PPI 9 (GIC_CPU_MASK_SIMPLE(4) |
++						 IRQ_TYPE_LEVEL_HIGH)>;
++		};
++
++		cmu_apm: clock-controller@15800000 {
++			compatible = "samsung,exynos9820-cmu-apm";
++			reg = <0x15800000 0x10000>;
++			#clock-cells = <1>;
++
++			clock-names = "oscclk",
++				      "bus";
++			clocks = <&oscclk>,
++				 <&cmu_top CLK_DOUT_CMU_APM_BUS>;
++			samsung,sysreg = <&sysreg_apm>;
++		};
++
++		sysreg_apm: syscon@15820000 {
++			compatible = "samsung,exynos9820-apm-sysreg", "syscon";
++			reg = <0x15820000 0x10000>;
++			clocks = <&cmu_apm CLK_GOUT_APM_SYSREG_APM_PCLK>;
++		};
++
++		pinctrl_alive: pinctrl@15850000 {
++			compatible = "samsung,exynos9820-pinctrl";
++			reg = <0x15850000 0x1000>;
++
++			wakeup-interrupt-controller {
++				compatible = "samsung,exynos7-wakeup-eint";
++			};
++		};
++
++		ap2apm_mailbox: mailbox@15900000 {
++			compatible = "samsung,exynos9820-mbox",
++				     "samsung,exynos850-mbox";
++			reg = <0x15900000 0x1000>;
++			clocks = <&cmu_apm CLK_GOUT_APM_MAILBOX_APM_AP_PCLK>;
++			clock-names = "pclk";
++			interrupts = <GIC_SPI 40 IRQ_TYPE_LEVEL_HIGH>;
++			#mbox-cells = <0>;
++		};
++
++		cmu_top: clock-controller@1a240000 {
++			compatible = "samsung,exynos9820-cmu-top";
++			reg = <0x1a240000 0x10000>;
++			#clock-cells = <1>;
++
++			clock-names = "oscclk";
++			clocks = <&oscclk>;
++		};
++	};
++
++	apm_sram: sram@2039000 {
++		compatible = "mmio-sram";
++		reg = <0x0 0x2039000 0x30000>;
++		#address-cells = <1>;
++		#size-cells = <1>;
++		ranges = <0x0 0x0 0x2039000 0x30000>;
++	};
++
++	timer {
++		compatible = "arm,armv8-timer";
++
++		/* Hypervisor Virtual Timer interrupt is not wired to GIC */
++		interrupts = <GIC_PPI 13 (GIC_CPU_MASK_SIMPLE(8) | IRQ_TYPE_LEVEL_LOW)>,
++			     <GIC_PPI 14 (GIC_CPU_MASK_SIMPLE(8) | IRQ_TYPE_LEVEL_LOW)>,
++			     <GIC_PPI 11 (GIC_CPU_MASK_SIMPLE(8) | IRQ_TYPE_LEVEL_LOW)>,
++			     <GIC_PPI 10 (GIC_CPU_MASK_SIMPLE(8) | IRQ_TYPE_LEVEL_LOW)>;
++
++		/*
++		 * Non-updatable, broken stock Samsung bootloader does not
++		 * configure CNTFRQ_EL0
++		 */
++		clock-frequency = <26000000>;
++	};
++};
+-- 
+2.43.0
+
