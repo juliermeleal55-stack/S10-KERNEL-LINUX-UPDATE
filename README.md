@@ -52,7 +52,7 @@ The full upstream kernel source is intentionally not copied into this integratio
 
 ## Current milestone
 
-**Source inventory and first driver port.** Base: upstream `linux-6.1.y` (6.1.196). Exynos9820 pin bank data and clock driver are compile-tested; no kernel image has been built or booted.
+**Source inventory and first driver port.** Base: upstream `linux-6.1.y` (6.1.196). Exynos9820 pin banks, clock driver and ACPM are compile-tested, and a generic arm64 `Image` links with them. Nothing has been booted.
 
 - State and next action: `docs/SESSION_STATE.md`
 - Driver status: `docs/DRIVER_MATRIX.md`

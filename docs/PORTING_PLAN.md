@@ -62,7 +62,7 @@ A build failure is diagnostic information. Record the first meaningful error, ch
 ## Current order of work (2026-12-23)
 1. Pinctrl bank data — done, compile-tested (patches 0001-0002).
 2. Clock PLL types and CMU driver — done, compile-tested (patches 0003-0005).
-3. Mailbox and ACPM IPC as one consistent backport; then DVFS and TMU.
+3. Mailbox, ACPM IPC and ACPM clocks — done, compile and link tested (patches 0006-0009). TMU thermal driver pending.
 4. PMU CPU hotplug hooks; FlexPMU/power domains design.
 5. SoC DTSI, then beyond2lte DTS (needs board revision and stock data).
 6. Device configuration (needs the stock config).

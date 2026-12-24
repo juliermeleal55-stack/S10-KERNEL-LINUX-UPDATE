@@ -16,6 +16,7 @@ Statuses below describe source-level inventory only. They do not mean hardware h
 | Exynos 9820 SoC drivers | No 9820-specific entry in Samsung SoC Makefile | Audit chip ID, PMU, power domains and related blocks |
 | CPU topology / cpufreq / idle | Not yet audited | Verify Exynos M4, Cortex-A75 and Cortex-A55 support |
 | Interrupt controller / timers | Generic ARM64 drivers exist; board wiring not established | Verify GIC, PSCI and timer descriptions |
+| ACPM (mailbox, IPC, clocks) | Patches 0006-0009; compile and link tested | DTS, hardware test |
 | Pinctrl | Bank data added by patches 0001-0002; compile-tested only | Suspend/resume, DTS, hardware test |
 | Regulators / resets | Not yet audited for this board | Derive exact nodes and drivers from verified sources |
 | Memory / reserved memory / IOMMU | Not yet audited | Verify memory map and device dependencies |
@@ -28,7 +29,7 @@ Statuses below describe source-level inventory only. They do not mean hardware h
 | Camera / ISP | Not yet audited | Inventory kernel drivers and firmware interfaces |
 | Sensors | Not yet audited | Inventory sensors and bus connections |
 | Charging / battery | MAX77705 family driver exists, but PASS2 support was separately proposed/tested on S10/S10+; verify exact inclusion in selected 6.1.196 snapshot | Check revision support, DT nodes and dependent charger/fuel-gauge/haptic drivers |
-| Thermal / cooling | Port uses ACPM TMU; does not compile on 6.1 | Backport with ACPM |
+| Thermal / cooling | ACPM TMU protocol compiles; thermal driver not ported | Port `acpm-tmu.c` |
 | Suspend / resume | Not yet audited | Map power-management dependencies and test |
 
 ## Legacy driver and module warning

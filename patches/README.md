@@ -22,5 +22,9 @@ The example name is a future placeholder, not an existing patch.
 3. `0003` — PLL types 0817x, 0818x, 1018x.
 4. `0004` — Exynos9820 clock IDs.
 5. `0005` — Exynos9820 clock driver, without auto clock gating.
+6. `0006` — Exynos mailbox.
+7. `0007` — ACPM protocol.
+8. `0008` — ACPM clocks.
+9. `0009` — 9820 DVFS channel and start rates (from gangg111 patch 0110).
 
 Run `scripts/check-patches.sh` on a clean tree to reproduce.

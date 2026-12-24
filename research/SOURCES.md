@@ -13,4 +13,5 @@ None of these is vendored here. License is per file; check SPDX headers before c
 
 Notes:
 - S10Plus_Linux pins older commits of its own (LineageOS `7d08ec36`, 4.14.316; chiffathefox `0aeca03f`, 7.2-rc2). See its `SOURCES.md`.
+- Patch 0009 takes the DVFS channel and start rates from S10Plus_Linux `patches/0110-*`.
 - S10Plus_Linux's README reports a daily-usable system (display, Wi-Fi, modem, audio, suspend) on its mainline kernel. **Not verified by this project.**
