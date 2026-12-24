@@ -30,4 +30,4 @@ its first fatal error, so the lists below are a lower bound. Rows for ported dri
 | Charger, fuel gauge (MAX77705) | Port `max77705` drivers | I2C/USI, DTS | Not audited against 6.1 | Audit and backport | in analysis |
 | GPU Mali-G76 | 6.1 `panfrost` (has G76, id 0x7001) | G3D power domain, ACPM clock | Driver exists upstream; node in patch 0020, disabled | G3D power-on sequence; userspace needs Mesa, not the Android Mali blob | in analysis |
 | Suspend / resume | All drivers | Pinctrl filters, PMU, drivers | Not supported | See SESSION_STATE | absent |
-| SoC DTSI / beyond2lte DTS | U-Boot fork, S10Plus_Linux, vendor overlays | Clocks, pinctrl, board revision | Minimal SoC DTSI and beyond2lte DTS (patches 0010-0011) compile with `dtc` | Verify reserved memory, schema check, hardware test | in analysis |
+| SoC DTSI / beyond2lte DTS | U-Boot fork, S10Plus_Linux, vendor overlays | Clocks, pinctrl, board revision | Minimal SoC DTSI and beyond2lte DTS (patches 0010-0011) compile with `dtc`; memory map and ramoops from the phone (0021) | Verify remaining reserved memory, schema check, hardware test | in analysis |

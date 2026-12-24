@@ -37,7 +37,8 @@ The example name is a future placeholder, not an existing patch.
 18. `0018` — ACPM TMU thermal driver.
 19. `0019` — DTS: OPPs, thermal zones, power domains.
 20. `0020` — DTS: Mali-G76 node, disabled.
+21. `0021` — beyond2lte memory map from an 8 GB unit, plus ramoops. Compile-tested only.
 
-None of 0013-0020 has been tested on hardware. No patch carries a `Signed-off-by`; a person must add it before any upstream submission.
+None of 0013-0021 has been tested on hardware. No patch carries a `Signed-off-by`; a person must add it before any upstream submission.
 
 Run `scripts/check-patches.sh` on a clean tree to reproduce.

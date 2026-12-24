@@ -71,11 +71,31 @@ Patches added: 0013-0020 (see `patches/README.md`).
 
 **Needs hardware or logs:** every driver above; OPP and trip values; reserved memory; whether the bootloader leaves the UFS, USB and FMP state these drivers assume.
 
+## Ninth pass (2026-12-24): data from the owner's phone
+Source: boot, DTB and DTBO images, live device tree, `/proc` and `dmesg` dumps, config. The raw files are **not** committed (they can carry device identifiers).
+
+**Facts**
+- SM-G975F, 8 GB RAM, hardware revision 26, DTBO entry 9 (`beyond2lte eur_open_26`), boot loader `G975FXXSGHWA3`.
+- The running kernel is a custom `4.14.356-openela-rc1-OneKERNEL+-9.5`. Its config and frequency tables are **not** stock. Its cpufreq maxima (2106/2400/3016 MHz) must not be used as OPPs.
+- Partitions: boot `sda14`, dtb `sda12`, dtbo `sda13`, recovery `sda15`.
+
+**Matches the patches:** ACPM SRAM and mailbox interrupt, PSCI function IDs, timer interrupts and 26 MHz, CPU MPIDRs, UFS register ranges and interrupt, USB interrupt.
+
+**Fixed:** memory banks in patch 0011 were wrong for this phone (patch 0021).
+
+**Open differences**
+- Not reserved by our DTS, present in the live tree: `camera_contig` (0x98200000, secure), `sec_rdx_bootdev` (0x880000000, 0xad00000), the other `debug-snapshot` regions. Whether Linux may use them is unverified.
+- The vendor UFS node has reset/refclk pinctrl and a `vcc` supply; patch 0014 has neither.
+- The vendor tree has CPU idle states; ours has none.
+
+**Checks** (GCC 13.3, base `bba45698ca6f`): `scripts/check-patches.sh` passes on a clean tree with patches 0001-0020. The DTB of 0001-0021 compiles with `W=1`.
+A full arm64 `Image` (generic `defconfig` plus the mailbox, ACPM and TMU options) links with 0001-0020. None of this has been booted.
+
 ## Current blockers
 1. Nothing has run on an SM-G975F.
-2. Reserved memory mostly unverified; boot image and DTB format for the stock bootloader unknown.
+2. No tested way to load this kernel from the stock boot loader. The S10Plus_Linux reference goes through U-Boot.
 3. No PMIC/regulator support; no suspend; no display or GPU power sequencing.
 4. No DT binding documents for the new compatibles.
 
 ## Exact next action
-Compare the OPP, thermal and reserved-memory values with the pinned vendor tree. Then audit S2MPS19 in the vendor source. When the owner's device data arrives, check board revision and stock config.
+Decide the boot path (U-Boot chain, image layout, recovery plan) before any flashing. Then compare OPP and thermal values with the pinned vendor tree and audit S2MPS19.

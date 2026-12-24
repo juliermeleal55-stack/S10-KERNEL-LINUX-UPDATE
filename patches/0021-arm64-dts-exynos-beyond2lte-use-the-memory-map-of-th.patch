@@ -1,0 +1,100 @@
+From 1cef298489422bf9c3c9db2e002a1ead86b8b172 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 08:47:29 -0300
+Subject: [PATCH] arm64: dts: exynos: beyond2lte: use the memory map of the
+ phone
+
+The banks taken from the generic vendor dtsi cover 6 GiB and include the
+ranges 0xbab00000-0xbfffffff and 0xe0000000-0xe18fffff, which the vendor
+kernel does not treat as RAM. Use the six banks reported by an 8 GB
+SM-G975F (/proc/iomem and the live device tree) and drop the reservation
+meant for 6 GB units.
+
+Also add a ramoops buffer in the vendor log_kernel debug region, so that
+a failed boot can leave a log behind.
+
+Compile tested only.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01D5PonjyYv5tevqA75Ftq3D
+---
+ .../boot/dts/exynos/exynos9820-beyond2lte.dts | 38 ++++++++++++++-----
+ 1 file changed, 28 insertions(+), 10 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts b/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
+index 0577bc9f5..4c070d38d 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
+@@ -5,10 +5,10 @@
+  * Copyright (c) 2026 chiffathefox <chiffathefoxx@gmail.com>
+  *
+  * Framebuffer, reserved memory and oscillator are from chiffathefox/u-boot,
+- * commit c07be9b63f37. Memory banks are from the generic exynos9820.dts in
+- * LineageOS/android_kernel_samsung_exynos9820, commit a412cfaf86b9.
+- * Of the reserved regions, only 0x80000000 was matched against the vendor
+- * tree. Never booted.
++ * commit c07be9b63f37. Memory banks were read from one 8 GB SM-G975F
++ * (/proc/iomem and the live device tree, vendor boot loader
++ * G975FXXSGHWA3). Other RAM sizes are not described. UFS and USB are the
++ * only peripherals. Never booted.
+  */
+ 
+ /dts-v1/;
+@@ -34,9 +34,20 @@ framebuffer@ca000000 {
+ 		};
+ 	};
+ 
++	/* 8 GB unit, as reported by /proc/iomem under the vendor kernel */
+ 	memory@80000000 {
+ 		device_type = "memory";
+-		reg = <0x0 0x80000000 0x80000000>;
++		reg = <0x0 0x80000000 0x3ab00000>;
++	};
++
++	memory@c0000000 {
++		device_type = "memory";
++		reg = <0x0 0xc0000000 0x20000000>;
++	};
++
++	memory@e1900000 {
++		device_type = "memory";
++		reg = <0x0 0xe1900000 0x1e700000>;
+ 	};
+ 
+ 	memory@880000000 {
+@@ -49,6 +60,11 @@ memory@900000000 {
+ 		reg = <0x9 0x00000000 0x80000000>;
+ 	};
+ 
++	memory@980000000 {
++		device_type = "memory";
++		reg = <0x9 0x80000000 0x80000000>;
++	};
++
+ 	reserved-memory {
+ 		#address-cells = <2>;
+ 		#size-cells = <1>;
+@@ -104,13 +120,15 @@ cp_ram_logging@fb900000 {
+ 			no-map;
+ 		};
+ 
+-		/* 6GB variants */
+-		el2_earlymem@97e000000 {
+-			reg = <0x9 0x7e000000 0x2000000>;
+-			no-map;
++		/* vendor "debug-snapshot,log_kernel" region, reused for pstore */
++		ramoops@fd910000 {
++			compatible = "ramoops";
++			reg = <0x0 0xfd910000 0x200000>;
++			console-size = <0x100000>;
++			record-size = <0x20000>;
++			pmsg-size = <0x20000>;
+ 		};
+ 
+-		/* 8GB variants */
+ 		el2_earlymem@9fd800000 {
+ 			reg = <0x9 0xfd800000 0x2800000>;
+ 			no-map;
+-- 
+2.43.0
+
