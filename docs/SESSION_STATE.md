@@ -1,50 +1,37 @@
 # Session state
 
 ## Current scope
-Develop a Linux 6.1 kernel for Samsung Galaxy S10+ SM-G975F (beyond2lte), Exynos 9820, ARM64.
-
-Out of scope until the kernel phase is complete: Android userspace, One UI, ROM development/porting, TWRP/recovery integration, and userspace bug fixing.
+Develop a Linux 6.1 kernel for Samsung Galaxy S10+ SM-G975F (beyond2lte), Exynos 9820, ARM64. Android userspace, One UI, ROMs, recovery and userspace bugs remain out of scope.
 
 ## Confirmed decisions
-- Target device: SM-G975F / beyond2lte / Exynos 9820 only.
-- Kernel target: Linux 6.1 LTS.
-- Selected clean source base: upstream stable repository https://github.com/gregkh/linux, branch `linux-6.1.y`.
-- The branch Makefile reported Linux 6.1.196 during this audit; record the exact commit SHA when a source checkout is obtained.
-- ExtremeXT 4.14.113 is a hardware/driver/config reference only, not the source base.
-- S10Plus_Linux is a device mainline reference; its documented source pin is newer than 6.1 and is not a drop-in tree.
-- Use evidence-based layered configuration; no guessed defconfig or hardware values.
-- Keep full kernel checkout outside the integration repository.
-- User works from Android phone; do not rely on GitHub Actions for compilation.
+- Kernel base: upstream stable `gregkh/linux`, branch `linux-6.1.y`.
+- Linux 6.1.196 was the version observed in the previous source audit; pin exact commit when obtaining source snapshot.
+- ExtremeXT/LineageOS 4.14.113 is a hardware/driver reference only.
+- `gangg111/S10Plus_Linux` and `chiffathefox/exynos-9820-mainline-linux` are mainline bring-up references based on newer Linux; no wholesale copying.
+- No guessed DTS values, defconfig or unverified hardware register data.
+- No reliance on GitHub Actions for compilation.
 
-## Initial 6.1 source audit
-Checked upstream `gregkh/linux` branch `linux-6.1.y` and ACK `aosp-mirror/kernel_common` branch `android14-6.1`.
-Both lack:
-- `arch/arm64/boot/dts/exynos/exynos9820.dtsi`
-- `arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts`
-- Exynos 9820 DTB entry in the Exynos DTS Makefile
-- Exynos 9820-specific entries in the inspected Samsung clock and SoC Makefiles
+## Work completed this session
+- Audited generic Linux 6.1 ARM64, cpufreq, IRQ chip, timer, Samsung clock and Samsung SoC build integration.
+- Verified generic GIC, ARMv8 timer and PSCI infrastructure exists in Linux 6.1.
+- Inspected Exynos9820 reference DTSI: three CPU clusters (4x Cortex-A55, 2x Cortex-A75, 2x Samsung Mongoose M4), PSCI SMC calls, GIC-400/GICv2 description, ARMv8 timer and 26 MHz timer frequency workaround note.
+- Inspected 9820 clock driver in newer mainline port: six registered CMU groups (PERIS, TOP, FSYS1, PERIC0, FSYS0A, APM); the reference audit notes G3D CMU coverage is still absent.
+- Identified ACPM IPC/OPP-based CPU DVFS as a major integration gap. A 2026 ACPM CPUFreq patch for Exynos850/gs101 is not assumed compatible with Exynos9820.
+- Recorded that PMU/FlexPMU, memory map/reserved memory, pinctrl, TMU and idle-state data remain unverified.
+- Created `docs/FOUNDATION_AUDIT.md`.
+- No kernel source, DTS, defconfig or driver code was modified.
 
-The generic ARM64 and Samsung/Exynos infrastructure exists in part, but a full subsystem audit is still required. This does not prove all Exynos 9820 drivers are absent.
-
-## Main problems identified
-1. No SoC-level Exynos 9820 device-tree description in the selected 6.1 tree.
-2. No board-level beyond2lte device-tree description.
-3. No DTB build integration for this device.
-4. No 9820-specific clock-controller integration found in the inspected Samsung clock Makefile.
-5. No 9820-specific SoC integration found in the inspected Samsung SoC Makefile.
-6. All device-critical subsystems remain unaudited: CPU/idle/frequency, PMU/power domains, regulators, pinctrl, UFS, display, GPU, USB, Wi-Fi/BT, audio, camera, sensors, charging and thermal.
-
-## Documentation changed this session
-- `docs/DECISIONS.md`: selected upstream Linux 6.1.y and recorded initial gaps.
-- `docs/COMPATIBILITY.md`: recorded observed source gaps and unverified subsystems.
-- `docs/PORTING_PLAN.md`: updated milestones and gates.
-- `build/README.md`: removed the incorrect assumption that ACK/Kleaf is the selected build base.
-- `device/samsung/beyond2lte/config/README.md`: config must follow actual upstream 6.1 Kconfig and verified drivers.
-
-No kernel source code, DTS, defconfig or drivers were modified.
+## Current blockers
+1. No Exynos9820 DTSI or beyond2lte board DTS in Linux 6.1.
+2. No 9820-specific clock controller/bindings in Linux 6.1.
+3. No verified 9820 ACPM CPU DVFS implementation for Linux 6.1.
+4. PMU/power domains and FlexPMU sequencing need source audit.
+5. Exact SM-G975F RAM map/reserved-memory, regulators and pinctrl must be traced to authoritative sources.
+6. Mongoose M4 CPU identification and cluster DVFS support require explicit validation.
+7. CPU idle and suspend must not be enabled based only on reference DTSI.
 
 ## Exact next action
-Obtain or inspect the selected upstream Linux 6.1.y source snapshot and record its exact commit. Then audit the mainline S10+ reference and Samsung 4.14.113 tree subsystem by subsystem, beginning with SoC boot foundations: CPU topology, PSCI/GIC/timer, memory map, clocks, PMU and pinctrl. Do not write DTS values until cross-checked against reliable device sources.
+Inspect the Samsung 4.14.316 source and the newer Exynos9820 mainline port for ACPM IPC, CPU cluster DVFS, clocks, PMU/FlexPMU, pinctrl and TMU. For each subsystem compare code/API/dependencies against Linux 6.1 and record whether to backport, reimplement or replace. Only after this audit should we draft SoC DTSI and board DTS.
 
 ## Session close checklist
-At the end of each work session, update this file with completed work, changed files, decisions, unresolved conflicts and the exact next action.
+At the end of each session, update this file with completed work, changed files, decisions, unresolved conflicts and the exact next action.
