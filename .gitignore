@@ -1,0 +1,36 @@
+# Kernel build output
+out/
+dist/
+bazel-*/
+.cache/
+.tmp/
+
+# Repo checkout (keep upstream source outside this project)
+.repo/
+
+# Compiled kernel artifacts
+*.o
+*.a
+*.so
+*.ko
+*.mod
+*.mod.c
+*.cmd
+*.dtb
+*.dtbo
+*.img
+*.bin
+*.elf
+*.map
+*.zip
+*.tar
+*.tar.gz
+Module.symvers
+modules.order
+compile_commands.json
+
+# Logs and local editor files
+*.log
+*.swp
+*.swo
+.DS_Store

@@ -1,0 +1,22 @@
+device:
+  manufacturer: Samsung
+  name: Galaxy S10+
+  model: SM-G975F
+  codename: beyond2lte
+  product_family: beyond2
+
+soc:
+  vendor: Samsung
+  name: Exynos 9820
+  architecture: arm64
+
+kernel:
+  target_version: "6.1"
+  android_common_kernel_branch: android14-6.1
+  manifest_branch: common-android14-6.1
+  status: scaffold-only
+
+scope:
+  android_compatibility: true
+  target_device_only: true
+  bootable: false
