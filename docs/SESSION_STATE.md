@@ -46,6 +46,11 @@ Clean `bba45698ca6f` plus patches 0001-0010, Ubuntu clang 18.1.3 / LLVM (`LLVM=1
 - Reserved regions come from the U-Boot fork. Only `0x80000000` was matched against the vendor tree; the framebuffer and the others were not found there by address. Treat them as unverified.
 - Not included: serial, GPIO keys, UFS, USB, PMIC.
 
+## Seventh pass (2026-12-24): storage and USB audit
+- Added patch 0012 (UFS PHY). `W=1` clean; full `Image` links with the same reduced config.
+- UFS host: 6.1 `ufs-exynos.c` has no 9820 support. USB: 6.1 lacks the compatibles used by the reference DT.
+- The owner has a PC for gathering information and testing, not for building. Device data (`getprop`, `config.gz`) is expected from the owner.
+
 ## Current blockers
 1. Board DTS is minimal and never booted; its reserved memory is mostly unverified.
 2. PMU CPU hotplug hooks absent; FlexPMU/power domains have no port.
@@ -54,4 +59,4 @@ Clean `bba45698ca6f` plus patches 0001-0010, Ubuntu clang 18.1.3 / LLVM (`LLVM=1
 5. Missing from the owner: board revision and stock config.
 
 ## Exact next action
-Verify the reserved regions against SM-G975F data (stock device tree or boot log), and find out how the stock bootloader loads a kernel and DTB (image header, DTB/DTBO selection by board revision). Enable a framebuffer console in the config before any boot test.
+Backport Exynos9820 support into 6.1 `ufs-exynos.c`. When the owner's device data arrives, check board revision, stock config and memory against patches 0010-0011.

@@ -23,4 +23,7 @@ its first fatal error, so the lists below are a lower bound. Rows for ported dri
 | FlexPMU / power domains | Vendor `cal-if` (4.14) | Vendor CAL framework | Not portable as is | Design a genpd driver | absent |
 | TMU / thermal | Port `acpm-tmu.c`, `exynos-acpm-tmu.c` | ACPM IPC, thermal core | Protocol half compiles (patch 0007); thermal driver not ported | Adapt `acpm-tmu.c` to the 6.1 thermal API | in analysis |
 | CPU idle | Generic PSCI cpuidle | Firmware behaviour, DTS idle states | Not tested | Verify on hardware; keep disabled | in analysis |
+| UFS PHY | Port `phy-exynos9820-ufs.c` (7.4-rc6) | 6.1 `phy-samsung-ufs`, PMU syscon | Compiles (W=1) and links with patch 0012 | DT node, hardware test | portable (compile-tested) |
+| UFS host | Port `ufs-exynos.c` (7.4-rc6) | UFS core, sysreg, PHY | 6.1 has no 9820 compatible | Backport 9820 callbacks and I/O coherency setup | in analysis |
+| USB (PHY and DWC3) | Port `phy-exynos5-usbdrd.c`, `dwc3-exynos.c` | PMU, clocks, regulators | 6.1 lacks the `exynos990` PHY and `exynos850` DWC3 compatibles used by the reference DT | Backport both | in analysis |
 | SoC DTSI / beyond2lte DTS | U-Boot fork, S10Plus_Linux, vendor overlays | Clocks, pinctrl, board revision | Minimal SoC DTSI and beyond2lte DTS (patches 0010-0011) compile with `dtc` | Verify reserved memory, schema check, hardware test | in analysis |
