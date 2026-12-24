@@ -18,7 +18,7 @@ Device-specific bring-up workspace for a Linux 6.1 Android kernel targeting the 
 | Android kernel base | Android Common Kernel (ACK), `android14-6.1` |
 | Manifest branch | `common-android14-6.1` |
 
-The ACK branch is a generic Android kernel base, **not** an S10+ device kernel. Device-specific support must be researched and ported separately.
+The ACK branch is a generic Android kernel base, **not** an S10+ device kernel. Android's compatibility matrix lists `android14-6.1` as supported on Android 16, but this does not make legacy Samsung 4.14 vendor modules compatible. Device-specific support must be researched and ported separately.
 
 ## Repository layout
 
@@ -35,7 +35,7 @@ The full ACK source is intentionally **not** copied into this repository. It is 
 
 ## First source checkout
 
-See [manifests/README.md](manifests/README.md). The planned manifest branch is `common-android14-6.1`; its common kernel project uses the `android14-6.1` branch.
+See [manifests/README.md](manifests/README.md). The candidate manifest branch is `common-android14-6.1`; its common kernel project uses the `android14-6.1` branch. This remains subject to validation against the S10+ vendor interface and module requirements.
 
 ## Development rules
 
