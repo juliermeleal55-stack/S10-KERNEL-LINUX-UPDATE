@@ -51,3 +51,16 @@ No source base is approved until this comparison is documented.
 **Evidence:** its source manifest pins the mainline base to Linux v7.2.0 and references an Exynos 9820 mainline port on branch `exynos9820-7.2-rc2`. That is newer than the project's fixed Linux 6.1 target, so its patches are not presumed to apply cleanly or be API-compatible.
 
 **Next requirement:** identify which device-support components are already in Linux 6.1, which are added by the v7.2 port, and which Samsung downstream drivers would need independent backporting. Preserve provenance and licensing for every reused patch.
+
+
+## D008 — Exynos 9820 vendor kernel trees audited
+
+**Finding:** the three complete Samsung/Android kernel trees checked — `ExtremeXT/android_kernel_samsung_exynos9820`, `GoRhanHee/android_kernel_samsung_exynos9820`, and `CruelKernel/samsung-exynos9820` — all declare Linux **4.14.113** in their top-level Makefile.
+
+**Assessment:**
+- `ExtremeXT/android_kernel_samsung_exynos9820` is the preferred first reference for the exact S10+/Exynos 9820 family because its README explicitly lists SM-G975F / beyond2lte and it has a complete kernel source layout. It is a Samsung 4.14 tree, not a Linux 6.1 base.
+- `CruelKernel/samsung-exynos9820` is another complete unified S10/Note10 4.14.113 tree, but the repository is archived/read-only; use only as a secondary code/config reference.
+- `GoRhanHee/android_kernel_samsung_exynos9820` is also a complete 4.14.113 tree for S10/Note10 families; useful for cross-checking, not as the 6.1 base.
+- `gangg111/S10Plus_Linux` is the most directly device-specific mainline bring-up reference found, but it is a patch/device-adaptation project rather than a complete Linux 6.1 kernel source tree; its documented source pin is Linux 7.2, so it is not a drop-in 6.1 base.
+
+**Decision:** none of the complete Exynos 9820 Samsung trees audited is suitable as the required Linux 6.1 source base. Use the ExtremeXT tree as a hardware/driver/configuration reference only. Keep Linux 6.1 source selection open; evaluate upstream 6.1 and ACK 6.1 independently, then plan selective, reviewed driver/DTS backports. Do not merge entire 4.14 trees into 6.1.
