@@ -1,33 +1,37 @@
 # Kernel hardware support tracker
 
-This tracker concerns Linux 6.1 kernel development for the Samsung Galaxy S10+ SM-G975F (beyond2lte), Exynos 9820. Entries begin as **unknown** and require source evidence or a repeatable kernel-level test.
+Target: Samsung Galaxy S10+ SM-G975F (beyond2lte), Exynos 9820, ARM64.
+Selected base: upstream Linux stable `linux-6.1.y` (6.1.196 at the first audit).
 
-| Area | Linux 6.1 status | Required evidence |
+Statuses below describe source-level inventory only. They do not mean hardware has been tested.
+
+| Area | Initial Linux 6.1 finding | Work required |
 |---|---|---|
-| ARM64 platform and early boot | Unknown | Architecture support and documented boot path |
-| Exynos 9820 SoC | Unknown | SoC drivers, bindings and dependencies |
-| Device tree | Not ported/verified | S10+ DTS/DTSI derived from verified sources |
-| CPU frequency / idle | Unknown | CPU topology, cpufreq and cpuidle support |
-| Interrupt controller / timers | Unknown | Correct platform drivers and DT description |
-| Clocks / resets / regulators | Unknown | Verified driver and hardware descriptions |
-| Memory / reserved memory / IOMMU | Unknown | Verified memory map and device dependencies |
-| UFS storage | Unknown | Controller driver and hardware description |
-| Display / DSI / DECON | Unknown | Relevant kernel drivers and panel description |
-| GPU | Unknown | Exynos/Mali driver source and interface requirements |
-| USB | Unknown | Controller, PHY and role-switch support |
-| Wi-Fi / Bluetooth | Unknown | Source availability, firmware interface and dependencies |
-| Modem interface | Unknown | Kernel-side interface dependencies |
-| Audio | Unknown | Codec, DSP and machine-driver source |
-| Camera / ISP | Unknown | Kernel driver and firmware-interface inventory |
-| Sensors | Unknown | Sensor and bus driver inventory |
-| Charging / battery | Unknown | Charger, fuel-gauge and power-supply drivers |
-| Thermal / cooling | Unknown | Thermal zones, cooling devices and trip points |
-| Suspend / resume | Unknown | Power-management dependencies and kernel tests |
+| ARM64 core | Present in upstream | Confirm boot requirements and platform configuration |
+| Generic Exynos support | Partial generic Samsung/Exynos infrastructure exists | Audit compatible IDs, drivers and dependencies |
+| Exynos 9820 SoC description | No `exynos9820.dtsi` in checked 6.1 tree | Develop from verified mainline/vendor evidence |
+| beyond2lte board description | No `exynos9820-beyond2lte.dts` in checked 6.1 tree | Build board DTS only from verified hardware data |
+| DTB build integration | No Exynos 9820 DTB entry in Exynos DT Makefile | Add only after DTS validates |
+| Exynos 9820 clocks | No 9820-specific entry in Samsung clock Makefile | Identify controller hardware and port/implement support |
+| Exynos 9820 SoC drivers | No 9820-specific entry in Samsung SoC Makefile | Audit chip ID, PMU, power domains and related blocks |
+| CPU topology / cpufreq / idle | Not yet audited | Verify Exynos M4, Cortex-A75 and Cortex-A55 support |
+| Interrupt controller / timers | Generic ARM64 drivers exist; board wiring not established | Verify GIC, PSCI and timer descriptions |
+| Regulators / resets / pinctrl | Not yet audited for this board | Derive exact nodes and drivers from verified sources |
+| Memory / reserved memory / IOMMU | Not yet audited | Verify memory map and device dependencies |
+| UFS storage | Not yet audited | Verify controller, PHY and board wiring |
+| Display / DSI / DECON | Not yet audited | Identify usable upstream drivers and required Samsung ports |
+| GPU | Not yet audited | Establish Mali-G76 driver path and interfaces |
+| USB | Not yet audited | Verify controller, PHY and role-switch support |
+| Wi-Fi / Bluetooth | Not yet audited | Inventory BCM4375 and Bluetooth transport dependencies |
+| Audio / DSP | Not yet audited | Inventory codec, DSP and machine drivers |
+| Camera / ISP | Not yet audited | Inventory kernel drivers and firmware interfaces |
+| Sensors | Not yet audited | Inventory sensors and bus connections |
+| Charging / battery | MAX77705 family driver exists, but PASS2 support was separately proposed/tested on S10/S10+; verify exact inclusion in selected 6.1.196 snapshot | Check revision support, DT nodes and dependent charger/fuel-gauge/haptic drivers |
+| Thermal / cooling | Not yet audited | Verify thermal zones, cooling devices and trip points |
+| Suspend / resume | Not yet audited | Map power-management dependencies and test |
 
 ## Legacy driver and module warning
+The stock S10+ kernel is from the Linux 4.14 generation. Its drivers and out-of-tree modules must not be assumed to work on Linux 6.1. Review APIs, dependencies, exported symbols and licensing individually. Some components may require porting or replacement.
 
-The stock S10+ kernel is from the Linux 4.14 generation. Its drivers and out-of-tree modules must not be assumed to work on Linux 6.1. Each component needs source-level review for API changes, dependencies, exported symbols and licensing. Some components may require porting or replacement; others may not be reusable.
-
-## Out of scope in this phase
-
-Android userspace compatibility, One UI, ROM behavior, TWRP/recovery and userspace bugs are intentionally not tracked here.
+## Scope boundary
+Android userspace compatibility, One UI, ROM behavior, TWRP/recovery and userspace bugs are not part of this kernel-only phase.
