@@ -1,70 +1,66 @@
-# Porting plan
+# Kernel development plan
 
-## Milestone 0 — repository scaffold
+## Milestone 0 — repository scaffold and scope
 
 - [x] Create project layout and documentation.
-- [ ] Record the exact upstream ACK manifest revision.
-- [ ] Record the exact common kernel commit.
+- [x] Restrict the current phase to Linux 6.1 kernel development for SM-G975F / beyond2lte.
+- [ ] Resolve upstream Linux 6.1 versus Android Common Kernel 6.1 base selection.
+
+**Gate:** do not begin device-code porting until the base comparison is documented.
 
 ## Milestone 1 — source and baseline inventory
 
-- [ ] Obtain the official `common-android14-6.1` manifest checkout.
-- [ ] Identify the exact Samsung SM-G975F stock kernel source release.
-- [ ] Save the stock kernel configuration and build metadata.
-- [ ] Inventory the stock device tree, overlays and boot image format.
-- [ ] Record loaded kernel modules and their dependencies.
-- [ ] Record Android version, vendor interface and module ABI expectations.
+- [ ] Obtain the selected upstream kernel source and record its exact revision.
+- [ ] Identify the exact Samsung SM-G975F stock kernel source release and license.
+- [ ] Record stock kernel configuration and build metadata.
+- [ ] Inventory stock device-tree sources, overlays and bindings.
+- [ ] Inventory in-tree and out-of-tree drivers and module dependencies.
+- [ ] Identify required firmware and external source dependencies without copying unlicensed binaries.
 
-**Gate:** no device code is written until the stock baseline and source provenance are documented.
+**Gate:** no device code is written until source provenance and the stock baseline are documented.
 
-## Milestone 2 — device description
+## Milestone 2 — Exynos 9820 device description
 
-- [ ] Identify the correct Exynos 9820 DTS/DTSI files and bindings.
-- [ ] Map the S10+ board-specific nodes against verified stock sources.
-- [ ] Identify regulators, clocks, pinctrl, interrupt and reserved-memory dependencies.
-- [ ] Create a minimal device configuration only after the inventory is complete.
+- [ ] Identify correct Exynos 9820 and S10+ DTS/DTSI files and bindings.
+- [ ] Map board-specific nodes from verified stock sources.
+- [ ] Identify regulators, clocks, resets, pinctrl, interrupts and reserved-memory dependencies.
+- [ ] Prepare a minimal device configuration only after the inventory is complete.
 
-**Gate:** DTS must pass the kernel's device-tree validation and contain no guessed hardware values.
+**Gate:** device-tree data must be evidence-based and pass the selected kernel's validation.
 
-## Milestone 3 — Android and vendor compatibility
+## Milestone 3 — driver porting assessment
 
-- [ ] Identify required Android kernel interfaces (Binder, namespaces, security and other enabled features).
-- [ ] Compare the target Android release requirements with the selected ACK branch.
-- [ ] Inventory Samsung vendor modules and exported symbol dependencies.
-- [ ] Decide which modules can be rebuilt, replaced or cannot be carried forward.
-- [ ] Check KMI/ABI compatibility; do not assume 4.14 vendor modules can load on 6.1.
+- [ ] Inventory each required Samsung 4.14 driver.
+- [ ] Compare its APIs and dependencies with the selected Linux 6.1 base.
+- [ ] Classify each driver: reusable, needs porting, replaceable, unavailable or not yet assessed.
+- [ ] Record licensing and source provenance.
+- [ ] Port in isolated, reviewable changes, one subsystem at a time.
 
-**Gate:** module compatibility is demonstrated, not inferred from matching filenames.
+**Gate:** do not assume old modules can be loaded unchanged on Linux 6.1.
 
-## Milestone 4 — subsystem bring-up
+## Milestone 4 — kernel configuration and build
 
-Bring up and test one subsystem at a time, starting with boot-critical items:
-1. boot and early console;
-2. storage and filesystems;
-3. interrupts, clocks and regulators;
-4. display;
-5. power and thermal;
-6. USB and connectivity;
-7. audio, sensors and camera.
+- [ ] Derive a real ARM64 configuration from verified device sources.
+- [ ] Add the appropriate build definitions for the selected source tree.
+- [ ] Establish a reproducible build environment.
+- [ ] Build the generic kernel before adding device-specific changes.
+- [ ] Record compiler, toolchain, configuration and exact source revision.
 
-Keep a test log for each change and revert isolated regressions.
+**Gate:** a successful build must be reproducible and its artifacts inspected before hardware testing.
 
-## Milestone 5 — build and packaging
+## Milestone 5 — kernel-level validation
 
-- [ ] Add device-specific Kleaf definitions only after the ACK checkout is inspected.
-- [ ] Produce a reproducible ARM64 build.
-- [ ] Inspect kernel image, DTB/DTBO and module outputs.
-- [ ] Determine the exact Samsung boot/recovery packaging requirements.
-- [ ] Keep a known-good recovery path and verify image/partition compatibility before any device test.
+- [ ] Validate image and device-tree artifacts.
+- [ ] Run static checks and relevant kernel tests.
+- [ ] Record warnings, unresolved symbols and configuration gaps.
+- [ ] Validate individual drivers where test hardware or suitable test methods exist.
 
-## Milestone 6 — device validation
+**Gate:** no claim of device functionality without repeatable evidence.
 
-- [ ] First boot test with a reversible test method, if the device boot chain supports it.
-- [ ] Capture early boot logs and kernel panic information.
-- [ ] Validate each subsystem.
-- [ ] Test reboot, charging, idle, suspend/resume and thermal behavior.
-- [ ] Only mark a build as usable after repeatable tests.
+## Later phases — explicitly deferred
+
+Android userspace/ROM integration, One UI, TWRP/recovery packaging, device boot debugging and userspace bug fixing are deferred until after the kernel-development phase.
 
 ## Working rule
 
-A build failure is diagnostic information. Record the first meaningful error, the changed files and the exact source revision before changing multiple subsystems.
+A build failure is diagnostic information. Record the first meaningful error, changed files, toolchain and exact source revision before changing multiple subsystems.
