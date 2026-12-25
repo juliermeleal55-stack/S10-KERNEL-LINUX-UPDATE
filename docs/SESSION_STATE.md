@@ -130,3 +130,12 @@ Goal: the first-boot test initramfs from `docs/BOOT_PLAN.md`. Nothing was run an
 **Still missing for stage 1**
 - Kernel config fragment with the six symbols, built with a full `Image` (not done in this pass).
 - Reviewed U-Boot build and the load layout (the same blocker as before).
+
+## Thirteenth pass (2026-12-25): One UI port plan
+- Fetched `LineageOS/android_kernel_samsung_exynos9820` @ `a412cfaf86b9` (Linux 4.14) as a shallow clone (71,546 files). It is not committed.
+- The vendor tree contains `exynos9820-beyond2lte_eur_open_26.dts`, which matches the DTBO variant of the owner's phone, plus the S10+ common DTSI, PMIC, battery and input files.
+- Found in the vendor tree: S2MPS19 MFD/regulator/RTC, MAX77705 DTSI, ACPM/CAL/PMU/PM domains, ACPM TMU, DPU20 and panel code, Mali exynos driver, `tzdev`, `modem_v1`, ABOX audio and Madera codec, camera DTSI, sensors and touch.
+- Not found by name: Knox/TIMA/RKP, the Wi-Fi/BT chip driver, the Mali version, the vendor UFS driver location, secure and CP firmware.
+- Assessment (untested): One UI needs the vendor 4.14 kernel interfaces, so the base for One UI should be the vendor tree. The 6.1 work stays as reference and for mainline-friendly drivers. This needs the owner's decision.
+- Added `docs/ONEUI_PORT_PLAN.md`: base decision, subsystem inventory with vendor paths, stages 0-6 with tests, rules, and owner decisions.
+- No code changed, nothing built for a target, nothing validated.
