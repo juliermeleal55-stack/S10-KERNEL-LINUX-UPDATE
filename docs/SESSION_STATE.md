@@ -160,3 +160,12 @@ Owner chose the 6.1 path for One UI custom ROMs.
 - Not ported yet: OCP and thermal IRQs, QoS work, debugfs and sysfs nodes, HQM counters, power-on/off source logging, debug snapshot logging.
 - Not added: DT regulator nodes for `beyond2lte` (values exist in the vendor DTS `exynos9820-beyond2lte_common.dtsi`; to be added with source citations), `samsung,acpm-ipc` in the PMIC node.
 - Nothing has run on hardware.
+
+## Sixteenth pass (2026-12-26): S2MPS19 DT nodes
+- Added patch `0029-arm64-dts-exynos-beyond2lte-add-S2MPS19-PMIC-and-regulators.patch`: a `pmic` node in `exynos9820-beyond2lte.dts` with `samsung,acpm-ipc = <&acpm_ipc>`, `acpm-ipc-channel = <2>`, `acpm-speedy-channel = <0>`, and a `regulators` block of 34 nodes.
+- Source: `exynos9820-beyond2lte_common.dtsi` in the vendor tree (`a412cfaf86b9`). The regulator properties are copied as they are. The channels come from the same file.
+- Placement: this tree has no speedy bus node, so `pmic` is a child of the root. The vendor puts it under the speedy bus. Changing this is a DT placement decision for later.
+- Checks: the DTB compiles from the preprocessed DTS with `dtc` 1.4.4 (34 regulator nodes; `pmic` present; the `acpm_ipc` phandle resolves to 0xa). The kernel's own `make dtbs` cannot run here because this dtc does not accept the kernel's default check flags (`interrupt_provider`).
+- Name check: all 34 DT node names match a driver descriptor. Driver descriptors not in the vendor DT (BBM, LDO19, LDO20, LDO26, LDO27, LDO29) are not registered, as in the vendor driver. LDO13 and LDO14 stay commented.
+- Not done: PMIC interrupts, gpio and pinctrl properties; WTSR/SMPL, OCP and ADC settings; RTC init time; the `samsung,s2mps19mfd` dt-binding schema (so dt_binding_check is not run).
+- Nothing has run on hardware.

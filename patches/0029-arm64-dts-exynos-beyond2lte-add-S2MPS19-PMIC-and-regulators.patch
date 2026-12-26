@@ -1,0 +1,357 @@
+From 61b617c0125b3a303074ea9250d1016cbe0efa4d Mon Sep 17 00:00:00 2001
+From: ci <a@b>
+Date: Sat, 26 Dec 2026 13:48:32 -0300
+Subject: [PATCH] arm64: dts: exynos: beyond2lte: add the S2MPS19 PMIC and its
+ regulators
+
+Adds the S2MPS19 PMIC node with the ACPM channel properties and the 34
+regulator nodes, for use with patches 0027 and 0028.
+
+Source: the Samsung vendor tree (Linux 4.14), LineageOS
+android_kernel_samsung_exynos9820 @ a412cfaf86b9:
+- arch/arm64/boot/dts/samsung/exynos9820-beyond2lte_common.dtsi, regulators
+  block (regulator-name, min/max microvolt, always-on, boot-on, ramp
+  delays, initial mode). Copied as is, with one tab level removed.
+- acpm-ipc-channel = <2> and acpm-speedy-channel = <0> from the same file.
+
+Placement: this tree has no speedy bus node, so the PMIC node is a child
+of the root node. The vendor puts it under the speedy I2C-like bus. The
+ACPM phandle is samsung,acpm-ipc = <&acpm_ipc>.
+
+Not added: vendor PMIC interrupts, gpio and pinctrl properties, the
+WTSR/SMPL, OCP and ADC settings, RTC init time. These need the RTC and IRQ
+parts first. The dt-binding schema for samsung,s2mps19mfd is not written
+yet, so dt_binding_check is not run.
+
+Build: DTB compiled with clang -E and dtc 1.4.4 (kernel dtc flags are not
+accepted by this dtc). Result has 34 regulator nodes and the pmic node.
+Node names match the driver descriptors. Not booted.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016f1i6SrMCWve8LbYKW4R5q
+---
+ .../boot/dts/exynos/exynos9820-beyond2lte.dts | 308 ++++++++++++++++++
+ 1 file changed, 308 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts b/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
+index 1ed474c8a..7519cc788 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
+@@ -170,6 +170,314 @@ el2_earlymem@9fd800000 {
+ 			no-map;
+ 		};
+ 	};
++	pmic {
++		compatible = "samsung,s2mps19mfd";
++		samsung,acpm-ipc = <&acpm_ipc>;
++		acpm-ipc-channel = <2>;
++		acpm-speedy-channel = <0>;
++
++		regulators {
++			buck1_reg: BUCK1M {
++				regulator-name = "m_vdd_buck1";
++				regulator-min-microvolt = <450000>;
++				regulator-max-microvolt = <1100000>;
++				regulator-always-on;
++				regulator-ramp-delay = <6000>;
++				regulator-initial-mode = <2>;
++			};
++
++			buck2_reg: BUCK2M {
++				regulator-name = "m_vdd_buck2";
++				regulator-min-microvolt = <450000>;
++				regulator-max-microvolt = <1300000>;
++				regulator-always-on;
++				regulator-ramp-delay = <6000>;
++				regulator-initial-mode = <2>;
++			};
++
++			buck3_reg: BUCK3M {
++				regulator-name = "m_vdd_buck3";
++				regulator-min-microvolt = <450000>;
++				regulator-max-microvolt = <1300000>;
++				regulator-always-on;
++				regulator-ramp-delay = <6000>;
++				regulator-initial-mode = <1>;
++			};
++
++			buck4_reg: BUCK4M {
++				regulator-name = "m_vdd_buck4";
++				regulator-min-microvolt = <450000>;
++				regulator-max-microvolt = <1300000>;
++				regulator-always-on;
++				regulator-ramp-delay = <6000>;
++				regulator-initial-mode = <1>;
++			};
++
++			buck5_reg: BUCK5M {
++				regulator-name = "m_vdd_buck5";
++				regulator-min-microvolt = <450000>;
++				regulator-max-microvolt = <950000>;
++				regulator-always-on;
++				regulator-ramp-delay = <6000>;
++				regulator-initial-mode = <2>;
++			};
++
++			buck6_reg: BUCK6M {
++				regulator-name = "m_vdd_buck6";
++				regulator-min-microvolt = <450000>;
++				regulator-max-microvolt = <1100000>;
++				regulator-always-on;
++				regulator-ramp-delay = <6000>;
++				regulator-initial-mode = <2>;
++			};
++
++			buck7_reg: BUCK7M {
++				regulator-name = "m_vdd_buck7";
++				regulator-min-microvolt = <450000>;
++				regulator-max-microvolt = <1300000>;
++				regulator-always-on;
++				regulator-ramp-delay = <6000>;
++				regulator-initial-mode = <2>;
++			};
++
++			buck8_reg: BUCK8M {
++				regulator-name = "m_vdd_buck8";
++				regulator-min-microvolt = <450000>;
++				regulator-max-microvolt = <950000>;
++				regulator-always-on;
++				regulator-ramp-delay = <6000>;
++				regulator-initial-mode = <2>;
++			};
++
++			buck9_reg: BUCK9M {
++				regulator-name = "m_vdd_buck9";
++				regulator-min-microvolt = <750000>;
++				regulator-max-microvolt = <1150000>;
++				regulator-always-on;
++				regulator-ramp-delay = <6000>;
++				regulator-initial-mode = <3>;
++			};
++
++			buck10_reg: BUCK10M {
++				regulator-name = "m_vdd_buck10";
++				regulator-min-microvolt = <900000>;
++				regulator-max-microvolt = <1300000>;
++				regulator-always-on;
++				regulator-ramp-delay = <6000>;
++				regulator-initial-mode = <3>;
++			};
++
++			buck11_reg: BUCK11M {
++				regulator-name = "m_vdd_buck11";
++				regulator-min-microvolt = <1100000>;
++				regulator-max-microvolt = <1500000>;
++				regulator-always-on;
++				regulator-ramp-delay = <6000>;
++				regulator-initial-mode = <3>;
++			};
++
++			buck12_reg: BUCK12M {
++				regulator-name = "m_vdd_buck12";
++				regulator-min-microvolt = <1700000>;
++				regulator-max-microvolt = <2150000>;
++				regulator-always-on;
++				regulator-ramp-delay = <6000>;
++				regulator-initial-mode = <3>;
++			};
++
++			ldo1_reg: LDO1M {
++				regulator-name = "m_vdd_ldo1";
++				regulator-min-microvolt = <700000>;
++				regulator-max-microvolt = <950000>;
++				regulator-always-on;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <3>;
++			};
++
++			ldo2_reg: LDO2M {
++				regulator-name = "vqmmc";
++				regulator-min-microvolt = <1700000>;
++				regulator-max-microvolt = <2800000>;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <3>;
++			};
++
++			ldo3_reg: LDO3M {
++				regulator-name = "m_vdd_ldo3";
++				regulator-min-microvolt = <700000>;
++				regulator-max-microvolt = <1100000>;
++				regulator-always-on;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <1>;
++			};
++
++			ldo4_reg: LDO4M {
++				regulator-name = "m_vdd_ldo4";
++				regulator-min-microvolt = <1600000>;
++				regulator-max-microvolt = <1950000>;
++				regulator-always-on;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <1>;
++			};
++
++			ldo5_reg: LDO5M {
++				regulator-name = "m_vdd_ldo5";
++				regulator-min-microvolt = <450000>;
++				regulator-max-microvolt = <1100000>;
++				regulator-always-on;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <1>;
++			};
++
++			ldo6_reg: LDO6M {
++				regulator-name = "m_vdd_ldo6";
++				regulator-min-microvolt = <450000>;
++				regulator-max-microvolt = <950000>;
++				regulator-always-on;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <1>;
++			};
++
++			ldo7_reg: LDO7M {
++				regulator-name = "m_vdd_ldo7";
++				regulator-min-microvolt = <450000>;
++				regulator-max-microvolt = <1100000>;
++				regulator-always-on;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <1>;
++			};
++
++			ldo8_reg: LDO8M {
++				regulator-name = "m_vdd_ldo8";
++				regulator-min-microvolt = <450000>;
++				regulator-max-microvolt = <1300000>;
++				regulator-always-on;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <1>;
++			};
++
++			ldo9_reg: LDO9M {
++				regulator-name = "m_vdd_ldo9";
++				regulator-min-microvolt = <700000>;
++				regulator-max-microvolt = <1300000>;
++				regulator-always-on;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <1>;
++			};
++
++			ldo10_reg: LDO10M {
++				regulator-name = "m_vdd_ldo10";
++				regulator-min-microvolt = <700000>;
++				regulator-max-microvolt = <1100000>;
++				regulator-boot-on;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <3>;
++			};
++
++			ldo11_reg: LDO11M {
++				regulator-name = "m_vdd_ldo11";
++				regulator-min-microvolt = <1600000>;
++				regulator-max-microvolt = <1950000>;
++				regulator-boot-on;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <3>;
++			};
++
++			ldo12_reg: LDO12M {
++				regulator-name = "m_vdd_ldo12";
++				regulator-min-microvolt = <1700000>;
++				regulator-max-microvolt = <3350000>;
++				regulator-boot-on;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <3>;
++			};
++
++			ldo15_reg: LDO15M {
++				regulator-name = "vmmc";
++				regulator-min-microvolt = <2800000>;
++				regulator-max-microvolt = <2800000>;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <3>;
++			};
++
++			ldo16_reg: LDO16M {
++				regulator-name = "m_vdd_ldo16";
++				regulator-min-microvolt = <2500000>;
++				regulator-max-microvolt = <3300000>;
++				regulator-always-on;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <3>;
++			};
++
++			ldo17_reg: LDO17M {
++				regulator-name = "vdd_pmic_codec_1p8";
++				regulator-min-microvolt = <1800000>;
++				regulator-max-microvolt = <1800000>;
++				regulator-always-on;
++				regulator-initial-mode = <3>;
++				regulator-boot-on;
++			};
++
++			ldo18_reg: LDO18M {
++				regulator-name = "vdd_codec_1p2";
++				regulator-min-microvolt = <1200000>;
++				regulator-max-microvolt = <1200000>;
++				regulator-ramp-delay = <12000>;
++				regulator-enable-ramp-delay = <5000>;
++				regulator-initial-mode = <3>;
++			};
++
++			ldo21_reg: LDO21M {
++				regulator-name = "vdd_mcu_1p8";
++				regulator-min-microvolt = <1800000>;
++				regulator-max-microvolt = <1800000>;
++				regulator-always-on;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <3>;
++			};
++
++			ldo22_reg: LDO22M {
++				regulator-name = "VDD_NFC_1P8";
++				regulator-min-microvolt = <1800000>;
++				regulator-max-microvolt = <1800000>;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <2>;
++			};
++
++			ldo23_reg: LDO23M {
++				regulator-name = "VDDD_1.2V_FRONTSUB";
++				regulator-min-microvolt = <1200000>;
++				regulator-max-microvolt = <1200000>;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <3>;
++			};
++
++			ldo24_reg: LDO24M {
++				regulator-name = "VDDA_2.8V_FRONTSUB";
++				regulator-min-microvolt = <2800000>;
++				regulator-max-microvolt = <2800000>;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <3>;
++			};
++
++			ldo25_reg: LDO25M {
++				regulator-name = "VDDIO_1.8V_FRONTSUB";
++				regulator-min-microvolt = <1800000>;
++				regulator-max-microvolt = <1800000>;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <3>;
++			};
++
++			ldo28_reg: LDO28M {
++				regulator-name = "VDD_ESE_1P8";
++				regulator-min-microvolt = <1800000>;
++				regulator-max-microvolt = <1800000>;
++				regulator-ramp-delay = <12000>;
++				regulator-initial-mode = <2>;
++			};
++		};
++	};
++
+ };
+ 
+ &oscclk {
+-- 
+2.43.0
+
