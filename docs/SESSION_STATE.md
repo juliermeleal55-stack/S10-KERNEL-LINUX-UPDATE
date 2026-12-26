@@ -176,3 +176,12 @@ Owner chose the 6.1 path for One UI custom ROMs.
 - The ACPM example uses the compatible `samsung,exynos9820-acpm-ipc`, the one in `exynos9820.dtsi`.
 - Not done: `dt_binding_check` (dtschema is not installed and pip is blocked here). Maintainers are left empty: the owner must add real names before upstream submission. Interrupts, RTC and the other vendor properties are not described yet.
 - Nothing has run on hardware.
+
+## Eighteenth pass (2026-12-26): MAX77705 audit and HSI2C USI
+- Wrote `docs/MAX77705_AUDIT.md`: vendor code by function (about 14.5 thousand lines), the beyond2lte wiring (HSI2C_45 at `0x15D60000`, I2C `0x66`, IRQ `gpa1 6`), the dependency chain, what must not be dropped (USB-C firmware update, charger, fuel gauge, MUIC, CCIC), and the order of work.
+- Found that the 6.1 HSI2C driver never clears the USI reset (vendor `exynos_usi_init`, USI_CON at 0xC4). Added patch `0031-i2c-exynos5-clear-USI-reset-for-USI-v2-controllers.patch`, gated by DT `samsung,usi-i2c-v2`. `i2c-exynos5.o` compiles with `W=1`. Checkpatch: no new warnings (one warning is in an existing header comment).
+- Clock mapping: the vendor `GATE_USI_CMGP3` is a hardware auto-gating virtual clock (excluded by patch 0005). The closest equivalents here are `CLK_GOUT_CMGP_USI_CMGP3_IPCLK` (55) and `_PCLK` (56), with `CLK_DOUT_USI_CMGP3` (20). This is a mapping choice, not verified.
+- Found the vendor pinctrl `hsi2c45_bus` (`gpm12-0`, `gpm13-0`, function 2) in `exynos9820-pinctrl.dtsi`.
+- Compile config for `i2c-exynos5.o`: `CONFIG_I2C` and `CONFIG_I2C_EXYNOS5` set by hand, as in earlier passes.
+- Not done: the HSI2C_45 DTS node and its pinctrl; the MAX77705 MFD core; the IRQ pin check for `gpa1`.
+- Nothing has run on hardware.

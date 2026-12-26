@@ -1,0 +1,98 @@
+From 7c93d7d913019c66bb1268278457b0c95dcd785c Mon Sep 17 00:00:00 2001
+From: ci <a@b>
+Date: Sat, 26 Dec 2026 13:57:32 -0300
+Subject: [PATCH] i2c: exynos5: clear the USI reset for USI v2 HSI2C
+ controllers
+
+On Exynos9820 the HSI2C block sits behind a USI v2 wrapper. Its USI_CON
+register (offset 0xC4) resets to 1, which holds the pads in reset. The
+Samsung vendor driver clears it before the controller is used
+(exynos_usi_init, LineageOS android_kernel_samsung_exynos9820
+a412cfaf86b9, drivers/i2c/busses/i2c-exynos5.c). This driver never did.
+
+The write is gated by the DT property samsung,usi-i2c-v2, so other SoCs
+that use this driver do not get the write. It runs in probe, before the
+controller reset, and in the resume path, before the controller init.
+The vendor driver also runs it on each transfer; this port does not.
+That is a difference to check on hardware.
+
+Build: i2c-exynos5.o compiles with W=1 (clang 18, arm64) with the 6.1
+base. checkpatch: no new warnings. Not run on hardware.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016f1i6SrMCWve8LbYKW4R5q
+---
+ drivers/i2c/busses/i2c-exynos5.c | 24 ++++++++++++++++++++++++
+ 1 file changed, 24 insertions(+)
+
+diff --git a/drivers/i2c/busses/i2c-exynos5.c b/drivers/i2c/busses/i2c-exynos5.c
+index 4a6260d04..e73dccb7f 100644
+--- a/drivers/i2c/busses/i2c-exynos5.c
++++ b/drivers/i2c/busses/i2c-exynos5.c
+@@ -50,6 +50,10 @@
+ #define HSI2C_CONF		0x40
+ #define HSI2C_AUTO_CONF		0x44
+ #define HSI2C_TIMEOUT		0x48
++
++/* USI wrapper registers, inside the HSI2C register region (samsung,usi-i2c-v2) */
++#define USI_CON			0xC4
++#define USI_RESET		(0 << 0)
+ #define HSI2C_MANUAL_CMD	0x4C
+ #define HSI2C_TRANS_STATUS	0x50
+ #define HSI2C_TIMING_HS1	0x54
+@@ -199,6 +203,9 @@ struct exynos5_i2c {
+ 	/* Controller operating frequency */
+ 	unsigned int		op_clock;
+ 
++	/* USI v2 wrapper present (DT: samsung,usi-i2c-v2) */
++	bool			usi_v2;
++
+ 	/* Version of HS-I2C Hardware */
+ 	const struct exynos_hsi2c_variant *variant;
+ };
+@@ -394,6 +401,19 @@ static int exynos5_hsi2c_clock_setup(struct exynos5_i2c *i2c)
+  * exynos5_i2c_init: configures the controller for I2C functionality
+  * Programs I2C controller for Master mode operation
+  */
++/*
++ * USI reset is active high and resets to 1, which holds the pads in reset.
++ * Clear it before the controller is used. Only done when the DT node has
++ * samsung,usi-i2c-v2, so other SoCs using this driver are not touched.
++ */
++static void exynos5_usi_init(struct exynos5_i2c *i2c)
++{
++	if (!i2c->usi_v2)
++		return;
++
++	writel(USI_RESET, i2c->regs + USI_CON);
++}
++
+ static void exynos5_i2c_init(struct exynos5_i2c *i2c)
+ {
+ 	u32 i2c_conf = readl(i2c->regs + HSI2C_CONF);
+@@ -856,11 +876,14 @@ static int exynos5_i2c_probe(struct platform_device *pdev)
+ 	}
+ 
+ 	i2c->variant = of_device_get_match_data(&pdev->dev);
++	i2c->usi_v2 = of_property_read_bool(pdev->dev.of_node,
++					    "samsung,usi-i2c-v2");
+ 
+ 	ret = exynos5_hsi2c_clock_setup(i2c);
+ 	if (ret)
+ 		goto err_clk;
+ 
++	exynos5_usi_init(i2c);
+ 	exynos5_i2c_reset(i2c);
+ 
+ 	ret = i2c_add_adapter(&i2c->adap);
+@@ -923,6 +946,7 @@ static int exynos5_i2c_resume_noirq(struct device *dev)
+ 	if (ret)
+ 		goto err_clk;
+ 
++	exynos5_usi_init(i2c);
+ 	exynos5_i2c_init(i2c);
+ 	clk_disable(i2c->clk);
+ 	clk_disable(i2c->pclk);
+-- 
+2.43.0
+
