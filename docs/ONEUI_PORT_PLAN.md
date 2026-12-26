@@ -95,3 +95,30 @@ Each stage needs a test on the phone before the next one is called done. Stages 
 - The Wi-Fi/BT driver for this phone is not identified.
 - The vendor UFS driver location is not confirmed.
 - The secure (TZ) and CP firmware files are not in the repo and not located.
+
+## 7. Decision (2026-12-26): base is 6.1, for One UI custom ROMs
+
+The owner chose the longer path: 6.1 base, One UI as the target. Section 1's option B is now the plan. Section 1's 4.14 recommendation is kept as a fallback only.
+
+### 7.1 Work breakdown on 6.1 (in order)
+
+1. **S2MPS19 PMIC (in progress: inventory only)**
+   - The vendor driver is about 4,000 lines in four files: `mfd/s2mps19_core.c` (625), `mfd/s2mps19_irq.c` (333), `regulator/s2mps19_regulator.c` (1,529), `rtc/rtc-s2mps19.c` (981), plus two headers (145 and 443 lines).
+   - Access: the vendor core reads and writes registers through ACPM (`exynos_acpm_read_reg` and friends), not direct I2C. Our 6.1 tree has the ACPM PMIC protocol only (patch 0007), so the MFD core must use that protocol. The direct-I2C fallback in the vendor file is not the path on this phone.
+   - Vendor-only dependencies to replace with 6.1 APIs or to remove behind a disabled option (never silently): `debug-snapshot`, `sec_hqm_device`, `cmucal` (CAL-IF), `cpufreq` hooks, `pinctrl-samsung` internals, and `sec` debugfs/sysfs helpers.
+   - Register map and regulator table come from `include/linux/mfd/samsung/s2mps19*.h` in `ref/vendor`. They are copied with the source commit cited, not typed from memory.
+   - Device tree: PMIC node, regulator nodes and IRQ come from the vendor beyond2lte DTS and must be checked against the owner's live DTB.
+   - Test: needs the phone. Compile first in the 6.1 tree.
+2. MAX77705 (charger and USB-C PMIC): audit, then port.
+3. DVFS and CPUFreq on ACPM (patches 0007-0009 exist; hardware test pending).
+4. Display: DPU20 and the panel code. Largest item after the PMIC.
+5. GPU: Mali exynos driver. Identify the version first.
+6. Security: `tzdev` and TEE, which need the secure firmware (not in the repo).
+7. Modem, audio (ABOX and the Madera codec), camera, sensors, touch, fingerprint, battery.
+8. One UI: import the stock vendor partition and check which interfaces the HALs call.
+
+### 7.2 Rules for the port
+- Every register, address, voltage and IRQ is copied from a cited file in `ref/vendor` or checked against the owner's dump.
+- Each vendor-only API is listed in `DRIVER_MATRIX.md` with its replacement or its disabled option.
+- A driver is "ported" when it compiles in the 6.1 tree with `W=1`. It is "validated" only after a test on SM-G975F.
+- Stock firmware and the secure/modem firmware are not redistributed.
