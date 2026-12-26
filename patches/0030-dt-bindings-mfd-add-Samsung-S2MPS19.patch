@@ -1,0 +1,103 @@
+From d39dd90f37dd9abebdda7fd4deddac527162a555 Mon Sep 17 00:00:00 2001
+From: ci <a@b>
+Date: Sat, 26 Dec 2026 13:53:37 -0300
+Subject: [PATCH] dt-bindings: mfd: add Samsung S2MPS19
+
+---
+ .../bindings/mfd/samsung,s2mps19.yaml         | 84 +++++++++++++++++++
+ 1 file changed, 84 insertions(+)
+ create mode 100644 Documentation/devicetree/bindings/mfd/samsung,s2mps19.yaml
+
+diff --git a/Documentation/devicetree/bindings/mfd/samsung,s2mps19.yaml b/Documentation/devicetree/bindings/mfd/samsung,s2mps19.yaml
+new file mode 100644
+index 000000000..da90c9998
+--- /dev/null
++++ b/Documentation/devicetree/bindings/mfd/samsung,s2mps19.yaml
+@@ -0,0 +1,84 @@
++# SPDX-License-Identifier: GPL-2.0-only
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/mfd/samsung,s2mps19.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: Samsung S2MPS19 Power Management IC behind the ACPM firmware
++
++# TODO before upstream submission: list the maintainers of this binding.
++# dt_binding_check requires at least one maintainer.
++maintainers: []
++
++description: |
++  The Samsung S2MPS19 PMIC on Exynos9820 phones (for example the Galaxy
++  S10+). Its registers are accessed through the ACPM firmware protocol, not
++  over I2C, so the node is not a child of an I2C bus.
++
++  The PMIC contains voltage regulators (LDOs, BUCKs and the BUCK-BOOST). They
++  are described in a "regulators" child node. Each regulator node is named
++  after the regulator, for example BUCK1M, LDO1M or BBM.
++
++  Only the properties the driver uses today are described. Interrupts, RTC,
++  WTSR/SMPL, OCP and ADC properties are not described yet.
++
++properties:
++  compatible:
++    const: samsung,s2mps19mfd
++
++  samsung,acpm-ipc:
++    $ref: /schemas/types.yaml#/definitions/phandle
++    description:
++      Phandle to the ACPM IPC node that provides the PMIC access protocol.
++
++  acpm-ipc-channel:
++    $ref: /schemas/types.yaml#/definitions/uint32
++    description:
++      ACPM IPC channel id used to send PMIC commands.
++
++  acpm-speedy-channel:
++    $ref: /schemas/types.yaml#/definitions/uint32
++    minimum: 0
++    maximum: 15
++    description:
++      PMIC channel number in the ACPM command word. The field is 4 bits wide.
++
++  regulators:
++    type: object
++    description:
++      Regulator nodes. Each child is named after a regulator of the PMIC.
++    additionalProperties: false
++    patternProperties:
++      "^(BUCK([1-9]|1[0-2])|LDO([1-9]|1[0-2]|1[5-9]|2[0-9])|BBM)M?$":
++        $ref: /schemas/regulator/regulator.yaml#
++        unevaluatedProperties: false
++
++required:
++  - compatible
++  - samsung,acpm-ipc
++  - acpm-ipc-channel
++  - acpm-speedy-channel
++
++additionalProperties: false
++
++examples:
++  - |
++    acpm_ipc: power-management {
++        compatible = "samsung,exynos9820-acpm-ipc";
++    };
++
++    pmic {
++        compatible = "samsung,s2mps19mfd";
++        samsung,acpm-ipc = <&acpm_ipc>;
++        acpm-ipc-channel = <2>;
++        acpm-speedy-channel = <0>;
++
++        regulators {
++            ldo1_reg: LDO1M {
++                regulator-name = "m_vdd_ldo1";
++                regulator-min-microvolt = <700000>;
++                regulator-max-microvolt = <950000>;
++                regulator-always-on;
++            };
++        };
++    };
+-- 
+2.43.0
+

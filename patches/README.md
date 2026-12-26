@@ -46,6 +46,7 @@ The example name is a future placeholder, not an existing patch.
 27. `0027` — partial S2MPS19 PMIC core over ACPM (PMICID read only). Compile-tested (W=1); not run on hardware.
 28. `0028` — partial S2MPS19 voltage regulators (LDO, BUCK, BUCK-BOOST) and PMIC block regmap. Compile-tested (W=1); not run on hardware.
 29. `0029` — beyond2lte: S2MPS19 PMIC node and its 34 regulator nodes, values from the vendor DTS. DTB compiles (manual dtc); not booted.
+30. `0030` — dt-bindings: `mfd/samsung,s2mps19.yaml`. Schema checked by hand (YAML parse, DTB properties and regulator names); `dt_binding_check` not run (dtschema not installed). Maintainers left empty on purpose.
 
 None of 0013-0026 has been tested on hardware. No patch carries a `Signed-off-by`; a person must add it before any upstream submission.
 

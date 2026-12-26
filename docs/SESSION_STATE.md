@@ -169,3 +169,10 @@ Owner chose the 6.1 path for One UI custom ROMs.
 - Name check: all 34 DT node names match a driver descriptor. Driver descriptors not in the vendor DT (BBM, LDO19, LDO20, LDO26, LDO27, LDO29) are not registered, as in the vendor driver. LDO13 and LDO14 stay commented.
 - Not done: PMIC interrupts, gpio and pinctrl properties; WTSR/SMPL, OCP and ADC settings; RTC init time; the `samsung,s2mps19mfd` dt-binding schema (so dt_binding_check is not run).
 - Nothing has run on hardware.
+
+## Seventeenth pass (2026-12-26): S2MPS19 binding
+- Added patch `0030-dt-bindings-mfd-add-Samsung-S2MPS19.patch`: `Documentation/devicetree/bindings/mfd/samsung,s2mps19.yaml`. It describes `samsung,s2mps19mfd`, the ACPM phandle and channels, and a `regulators` node with the regulator names.
+- Checked by hand: the YAML parses; all `pmic` properties in the compiled DTB are described; all 34 regulator node names match the binding pattern.
+- The ACPM example uses the compatible `samsung,exynos9820-acpm-ipc`, the one in `exynos9820.dtsi`.
+- Not done: `dt_binding_check` (dtschema is not installed and pip is blocked here). Maintainers are left empty: the owner must add real names before upstream submission. Interrupts, RTC and the other vendor properties are not described yet.
+- Nothing has run on hardware.
