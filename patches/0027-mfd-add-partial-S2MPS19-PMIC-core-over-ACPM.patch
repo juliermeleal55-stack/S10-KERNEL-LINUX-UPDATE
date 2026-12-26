@@ -1,0 +1,265 @@
+From d325dd310a09043e26984d2f029fa0f8f30330f1 Mon Sep 17 00:00:00 2001
+From: ci <a@b>
+Date: Sat, 26 Dec 2026 13:32:36 -0300
+Subject: [PATCH] mfd: add partial S2MPS19 PMIC core over ACPM
+
+Adds the S2MPS19 MFD core that reads the PMIC through the ACPM firmware
+protocol (exynos_acpm pmic ops), not direct I2C, as the Samsung vendor
+driver does. Only chip identification is ported: it reads PMICID from
+the TOP block and records the revision. Regulator, RTC, IRQ, WTSR/SMPL
+and ADC support are not ported yet.
+
+Provenance (base bba45698ca6f plus patches 0001-0026):
+- drivers/mfd/s2mps19_core.c, include/linux/mfd/samsung/s2mps19.h and
+  s2mps19-regulator.h from LineageOS/android_kernel_samsung_exynos9820
+  @ a412cfaf86b9 (Linux 4.14). Register and address values are copied
+  from those files, not from memory.
+- Channels come from the beyond2lte DTS in the same tree: ACPM IPC
+  channel 2 (acpm-ipc-channel), PMIC channel 0 (acpm-speedy-channel),
+  PMIC node reg 0x00. The DT node itself is not added by this patch.
+
+Needs the DT node to provide samsung,acpm-ipc (phandle to the ACPM
+node), acpm-ipc-channel and acpm-speedy-channel.
+
+Build: drivers/mfd/s2mps19.o compiles with W=1 (clang 18, arm64) on the
+6.1 base with 0001-0026. checkpatch: clean on new files. Not run on
+hardware. The config symbol was checked by hand; Kconfig was not
+parsed by a full kernel config run in this step.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016f1i6SrMCWve8LbYKW4R5q
+---
+ drivers/mfd/Kconfig                 |  12 +++
+ drivers/mfd/Makefile                |   1 +
+ drivers/mfd/s2mps19.c               | 125 ++++++++++++++++++++++++++++
+ include/linux/mfd/samsung/s2mps19.h |  51 ++++++++++++
+ 4 files changed, 189 insertions(+)
+ create mode 100644 drivers/mfd/s2mps19.c
+ create mode 100644 include/linux/mfd/samsung/s2mps19.h
+
+diff --git a/drivers/mfd/Kconfig b/drivers/mfd/Kconfig
+index 43cb511fd..4c7df8cd5 100644
+--- a/drivers/mfd/Kconfig
++++ b/drivers/mfd/Kconfig
+@@ -1249,6 +1249,18 @@ config MFD_SEC_CORE
+ 	  on this driver so building this as a module might require proper
+ 	  initial ramdisk or might not boot up as well in certain scenarios.
+ 
++config MFD_S2MPS19_ACPM
++	tristate "Samsung S2MPS19 PMIC core over ACPM (partial)"
++	depends on EXYNOS_ACPM_PROTOCOL || COMPILE_TEST
++	select REGMAP
++	help
++	  Partial support for the Samsung S2MPS19 PMIC on Exynos9820 phones.
++	  Registers are accessed through the ACPM firmware. Only chip
++	  identification is supported; regulators, RTC and IRQs are not.
++	  Not tested on hardware.
++
++	  Say M here to build it as a module.
++
+ config MFD_SI476X_CORE
+ 	tristate "Silicon Laboratories 4761/64/68 AM/FM radio."
+ 	depends on I2C
+diff --git a/drivers/mfd/Makefile b/drivers/mfd/Makefile
+index e26c64bf7..74c328d61 100644
+--- a/drivers/mfd/Makefile
++++ b/drivers/mfd/Makefile
+@@ -226,6 +226,7 @@ obj-$(CONFIG_MFD_RC5T583)	+= rc5t583.o rc5t583-irq.o
+ obj-$(CONFIG_MFD_RK808)		+= rk808.o
+ obj-$(CONFIG_MFD_RN5T618)	+= rn5t618.o
+ obj-$(CONFIG_MFD_SEC_CORE)	+= sec-core.o sec-irq.o
++obj-$(CONFIG_MFD_S2MPS19_ACPM)	+= s2mps19.o
+ obj-$(CONFIG_MFD_SYSCON)	+= syscon.o
+ obj-$(CONFIG_MFD_LM3533)	+= lm3533-core.o lm3533-ctrlbank.o
+ obj-$(CONFIG_MFD_VEXPRESS_SYSREG)	+= vexpress-sysreg.o
+diff --git a/drivers/mfd/s2mps19.c b/drivers/mfd/s2mps19.c
+new file mode 100644
+index 000000000..6760c9723
+--- /dev/null
++++ b/drivers/mfd/s2mps19.c
+@@ -0,0 +1,125 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Samsung S2MPS19 PMIC core driver, accessed through the ACPM firmware.
++ *
++ * Ported in part from the Samsung vendor driver (Linux 4.14),
++ * LineageOS/android_kernel_samsung_exynos9820 @ a412cfaf86b9,
++ * drivers/mfd/s2mps19_core.c. The vendor driver reads the PMIC over ACPM
++ * (exynos_acpm_read_reg) and then creates I2C dummy clients. This port
++ * keeps the ACPM register path and the PMICID check. The sub-devices
++ * (regulator, RTC) and the IRQ path are not ported yet.
++ *
++ * Compile-tested only. Not run on hardware.
++ */
++
++#include <linux/device.h>
++#include <linux/err.h>
++#include <linux/firmware/samsung/exynos-acpm-protocol.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/regmap.h>
++#include <linux/mfd/samsung/s2mps19.h>
++
++static int s2mps19_acpm_reg_read(void *context, unsigned int reg,
++				 unsigned int *val)
++{
++	struct s2mps19 *s2mps19 = context;
++	u8 buf = 0;
++	int ret;
++
++	ret = s2mps19->acpm->ops->pmic.read_reg(s2mps19->acpm, s2mps19->ipc_chan,
++						S2MPS19_I2C_ADDR_TOP, reg,
++						s2mps19->acpm_chan, &buf);
++	if (ret)
++		return ret;
++
++	*val = buf;
++	return 0;
++}
++
++static int s2mps19_acpm_reg_write(void *context, unsigned int reg,
++				  unsigned int val)
++{
++	struct s2mps19 *s2mps19 = context;
++
++	return s2mps19->acpm->ops->pmic.write_reg(s2mps19->acpm, s2mps19->ipc_chan,
++						  S2MPS19_I2C_ADDR_TOP, reg,
++						  s2mps19->acpm_chan, val);
++}
++
++static const struct regmap_config s2mps19_regmap_config = {
++	.reg_bits = 8,
++	.val_bits = 8,
++	.max_register = 0xFF,
++	.reg_read = s2mps19_acpm_reg_read,
++	.reg_write = s2mps19_acpm_reg_write,
++};
++
++static int s2mps19_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct s2mps19 *s2mps19;
++	unsigned int pmicid;
++	u32 ipc_chan, acpm_chan;
++	int ret;
++
++	s2mps19 = devm_kzalloc(dev, sizeof(*s2mps19), GFP_KERNEL);
++	if (!s2mps19)
++		return -ENOMEM;
++
++	s2mps19->dev = dev;
++
++	s2mps19->acpm = devm_acpm_get_by_phandle(dev);
++	if (IS_ERR(s2mps19->acpm))
++		return dev_err_probe(dev, PTR_ERR(s2mps19->acpm),
++				     "failed to get the ACPM handle\n");
++
++	ret = of_property_read_u32(dev->of_node, "acpm-ipc-channel", &ipc_chan);
++	if (ret)
++		return dev_err_probe(dev, ret, "missing acpm-ipc-channel\n");
++
++	ret = of_property_read_u32(dev->of_node, "acpm-speedy-channel",
++				   &acpm_chan);
++	if (ret)
++		return dev_err_probe(dev, ret, "missing acpm-speedy-channel\n");
++
++	s2mps19->ipc_chan = ipc_chan;
++	s2mps19->acpm_chan = acpm_chan;
++
++	s2mps19->regmap = devm_regmap_init(dev, NULL, s2mps19,
++					   &s2mps19_regmap_config);
++	if (IS_ERR(s2mps19->regmap))
++		return dev_err_probe(dev, PTR_ERR(s2mps19->regmap),
++				     "failed to init regmap\n");
++
++	ret = regmap_read(s2mps19->regmap, S2MPS19_PMIC_REG_PMICID, &pmicid);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to read PMICID\n");
++
++	s2mps19->pmic_rev = pmicid & 0x07;
++	dev_info(dev, "S2MPS19 found over ACPM, revision 0x%x\n",
++		 s2mps19->pmic_rev);
++
++	platform_set_drvdata(pdev, s2mps19);
++
++	return 0;
++}
++
++static const struct of_device_id s2mps19_of_match[] = {
++	{ .compatible = "samsung,s2mps19mfd" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, s2mps19_of_match);
++
++static struct platform_driver s2mps19_driver = {
++	.driver = {
++		.name = "s2mps19-mfd",
++		.of_match_table = s2mps19_of_match,
++	},
++	.probe = s2mps19_probe,
++};
++module_platform_driver(s2mps19_driver);
++
++MODULE_DESCRIPTION("Samsung S2MPS19 PMIC core over ACPM (partial port)");
++MODULE_LICENSE("GPL");
+diff --git a/include/linux/mfd/samsung/s2mps19.h b/include/linux/mfd/samsung/s2mps19.h
+new file mode 100644
+index 000000000..ff07391ef
+--- /dev/null
++++ b/include/linux/mfd/samsung/s2mps19.h
+@@ -0,0 +1,51 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Samsung S2MPS19 PMIC core definitions.
++ *
++ * Ported in part from the Samsung vendor tree (Linux 4.14),
++ * LineageOS/android_kernel_samsung_exynos9820 @ a412cfaf86b9:
++ *   vendor s2mps19.h (struct s2mps19)
++ *   vendor s2mps19-regulator.h (S2MPS19_PMIC_REG_PMICID)
++ * Only the chip identification path is ported so far. Regulator, RTC,
++ * IRQ, WTSR/SMPL and ADC data are not ported yet.
++ */
++
++#ifndef __LINUX_MFD_SAMSUNG_S2MPS19_H
++#define __LINUX_MFD_SAMSUNG_S2MPS19_H
++
++#include <linux/types.h>
++
++struct acpm_handle;
++struct device;
++struct regmap;
++
++/*
++ * Address space selector for the ACPM PMIC channel. The vendor driver
++ * passes the I2C address of each logical block here.
++ */
++#define S2MPS19_I2C_ADDR_TOP		0x00
++#define S2MPS19_I2C_ADDR_PMIC		0x01
++#define S2MPS19_I2C_ADDR_RTC		0x02
++#define S2MPS19_I2C_ADDR_DEBUG		0x0F
++
++#define S2MPS19_PMIC_REG_PMICID		0x00
++
++/**
++ * struct s2mps19 - S2MPS19 core state
++ * @dev:	parent device
++ * @acpm:	ACPM protocol handle used for register access
++ * @regmap:	register map over the ACPM PMIC channel (TOP block only)
++ * @ipc_chan:	ACPM IPC channel id (DT: acpm-ipc-channel)
++ * @acpm_chan:	ACPM PMIC channel number (DT: acpm-speedy-channel)
++ * @pmic_rev:	PMIC revision read from PMICID
++ */
++struct s2mps19 {
++	struct device *dev;
++	struct acpm_handle *acpm;
++	struct regmap *regmap;
++	unsigned int ipc_chan;
++	u8 acpm_chan;
++	u8 pmic_rev;
++};
++
++#endif /* __LINUX_MFD_SAMSUNG_S2MPS19_H */
+-- 
+2.43.0
+

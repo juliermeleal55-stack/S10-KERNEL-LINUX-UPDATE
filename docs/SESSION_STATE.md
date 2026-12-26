@@ -139,3 +139,14 @@ Goal: the first-boot test initramfs from `docs/BOOT_PLAN.md`. Nothing was run an
 - Assessment (untested): One UI needs the vendor 4.14 kernel interfaces, so the base for One UI should be the vendor tree. The 6.1 work stays as reference and for mainline-friendly drivers. This needs the owner's decision.
 - Added `docs/ONEUI_PORT_PLAN.md`: base decision, subsystem inventory with vendor paths, stages 0-6 with tests, rules, and owner decisions.
 - No code changed, nothing built for a target, nothing validated.
+
+## Fourteenth pass (2026-12-26): S2MPS19 core, first slice of the 6.1 port
+Owner chose the 6.1 path for One UI custom ROMs.
+- Checked the vendor path: the S2MPS19 driver reads registers through ACPM (`exynos_acpm_read_reg`), not I2C. The ACPM PMIC protocol already exists in 6.1 (patch 0007), with public ops in `struct acpm_pmic_ops`.
+- Field widths match: ACPM TYPE and CHANNEL are 4 bits in both trees. The TOP block (address 0x00) holds PMICID at register 0x00.
+- Added patch `0027-mfd-add-partial-S2MPS19-PMIC-core-over-ACPM.patch`: `drivers/mfd/s2mps19.c`, `include/linux/mfd/samsung/s2mps19.h`, and entries in `drivers/mfd/Kconfig` and `Makefile`. It reads PMICID through ACPM and records the revision.
+- Checks: series 0001-0026 applied; `drivers/mfd/s2mps19.o` and the ACPM PMIC object compile with `W=1` (clang 18, arm64, rc=0, no warnings); checkpatch clean on the new files; `patches/README.md` updated.
+- Not done: `scripts/check-patches.sh` could not run here (needs `flex`, `bison` and an aarch64 GCC, none installed). The config was set by hand in a copied `.config`, because Kconfiglib cannot parse this kernel tree (the `modules` construct). A full config and a full `Image` were not built in this step.
+- Not done in this patch: regulator, RTC, IRQ, WTSR/SMPL, ADC, the DT node.
+- Vendor values are used as in the Samsung source: `acpm-ipc-channel` 2, `acpm-speedy-channel` 0, PMIC node `reg` 0x00 (from `exynos9820-beyond2lte_common.dtsi` in the vendor tree).
+- Nothing has run on hardware.

@@ -102,7 +102,7 @@ The owner chose the longer path: 6.1 base, One UI as the target. Section 1's opt
 
 ### 7.1 Work breakdown on 6.1 (in order)
 
-1. **S2MPS19 PMIC (in progress: inventory only)**
+1. **S2MPS19 PMIC (in progress: patch 0027 is the chip-ID slice, compile-tested)**
    - The vendor driver is about 4,000 lines in four files: `mfd/s2mps19_core.c` (625), `mfd/s2mps19_irq.c` (333), `regulator/s2mps19_regulator.c` (1,529), `rtc/rtc-s2mps19.c` (981), plus two headers (145 and 443 lines).
    - Access: the vendor core reads and writes registers through ACPM (`exynos_acpm_read_reg` and friends), not direct I2C. Our 6.1 tree has the ACPM PMIC protocol only (patch 0007), so the MFD core must use that protocol. The direct-I2C fallback in the vendor file is not the path on this phone.
    - Vendor-only dependencies to replace with 6.1 APIs or to remove behind a disabled option (never silently): `debug-snapshot`, `sec_hqm_device`, `cmucal` (CAL-IF), `cpufreq` hooks, `pinctrl-samsung` internals, and `sec` debugfs/sysfs helpers.

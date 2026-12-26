@@ -47,3 +47,4 @@ The example name is a future placeholder, not an existing patch.
 None of 0013-0026 has been tested on hardware. No patch carries a `Signed-off-by`; a person must add it before any upstream submission.
 
 Run `scripts/check-patches.sh` on a clean tree to reproduce.
+27. `0027` — partial S2MPS19 PMIC core over ACPM (PMICID read only). Compile-tested (W=1); not run on hardware.
