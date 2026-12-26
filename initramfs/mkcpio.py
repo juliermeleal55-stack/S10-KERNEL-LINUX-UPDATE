@@ -24,6 +24,7 @@ init_bin = open(sys.argv[1], "rb").read()
 blob = b""
 blob += entry("dev", 0o040755)
 blob += entry("dev/console", 0o020600, rmaj=5, rmin=1)  # char 5:1 = /dev/console
+blob += entry("dev/kmsg", 0o020600, rmaj=1, rmin=11)
 blob += entry("proc", 0o040755)
 blob += entry("sys", 0o040755)
 blob += entry("init", 0o100755, init_bin)

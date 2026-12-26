@@ -8,15 +8,26 @@ Kernel text on the phone screen, from a kernel running with an initramfs.
 No root filesystem, no internal storage (patch 0026 keeps UFS off), one CPU
 core (`maxcpus=1`).
 
-## Boot path
-The only route we have a reference for is the one in
-`gangg111/S10Plus_Linux`: U-Boot is written to the `boot` partition with Odin,
-and U-Boot loads the kernel from a filesystem. That project reports it working
-on this model; we have not verified it. Its instructions put that filesystem
-in `userdata`, which **erases all Android data**.
+## Boot path: direct from S-Boot (owner's decision, 2026-12-26)
+No U-Boot. `scripts/build-images.sh` produces `boot.img` (header v1, our
+`Image` and the test initramfs), `dtb.img` (our DTB) and `dtbo.img` (ten empty
+overlays with the stock revision ranges, because the vendor overlays need the
+vendor tree's labels). Odin writes them to `boot`, `dtb` and `dtbo`.
+`userdata` is not written.
 
-Booting our `Image` directly from Samsung's boot loader is untested and the
-required boot image and DTB/DTBO layout is not established.
+The test init waits 15 s and reboots into Download mode. Reaching Download
+mode by itself means the kernel ran, even if the screen stays frozen: the
+panel is in command mode and nothing here triggers a refresh.
+
+Unknown until tried: whether S-Boot accepts these images and this DTB, whether
+it leaves a watchdog running, whether unsigned images are accepted on this
+phone, and whether the screen updates.
+
+If the phone hangs: hold Volume Down and Power until it restarts, then enter
+Download mode (Volume Up and Down while plugging the cable) and flash
+`odin-restore.tar` in the AP slot.
+
+The U-Boot route of `gangg111/S10Plus_Linux` is no longer planned.
 
 ## Before any flashing
 1. Copy photos, messages and other personal data off the phone.
@@ -44,7 +55,5 @@ so returning to Android is likely to overwrite it. Read it from our own kernel
 after a warm reset, or photograph the screen.
 
 ## Still missing
-- A U-Boot build from source that we have reviewed.
-- A shell in the initramfs. `initramfs/` only prints a banner; it has run under
-  QEMU `virt`, not on the phone.
-- A packaging script for the files U-Boot loads, and its exact load layout.
+- A test on the phone.
+- A shell and storage. The init only reports and reboots.

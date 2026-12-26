@@ -200,3 +200,18 @@ Owner chose the 6.1 path for One UI custom ROMs.
 
 **Exact next action**
 Review and build U-Boot for this model and document the load layout. MAX77705 work can continue in parallel, compile-only.
+
+## Twentieth pass (2026-12-26): direct boot images
+Owner decision: a kernel for custom ROMs, booted by S-Boot, without U-Boot.
+
+**Added:** `configs/beyond2lte-test.config`, `scripts/build-images.sh`, `scripts/make-images.py`; the test init now logs to kmsg and reboots to Download mode after 15 s.
+
+**Checked**
+- Build from a clean 6.1.196 tree with patches 0001-0033, arm64 `defconfig` + upstream `android-base.config` and `android-recommended.config` + the test fragment.
+- These symbols from the upstream Android fragments do not exist or cannot be set in 6.1: ASHMEM, ANDROID_LOW_MEMORY_KILLER, BACKLIGHT_LCD_SUPPORT, CPU_SW_DOMAIN_PAN, ENABLE_DEFAULT_TRACERS, INET_XFRM_MODE_TUNNEL, INPUT_GPIO, NETFILTER_TPROXY, NF_CONNTRACK_IPV4/6, PM_RUNTIME, SUSPEND_TIME, SYNC, TIMER_STATS, USB_OTG_WAKELOCK.
+- `boot.img`, `dtb.img`, `dtbo.img` parse back; all ten overlays apply to our DTB with `fdtoverlay`; each image fits its partition.
+- The `Image` boots in QEMU `virt`, runs `/init` and asks for a `download` restart after 15 s.
+
+**Not done:** nothing was flashed or run on the phone. A custom ROM will not boot on this kernel: display, storage in the DT, GPU, modem and the vendor HAL interfaces are missing.
+
+**Exact next action:** owner test of `odin-test.tar` after backups, with `odin-restore.tar` ready.
