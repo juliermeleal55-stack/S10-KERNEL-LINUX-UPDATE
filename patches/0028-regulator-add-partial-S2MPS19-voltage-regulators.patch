@@ -1,0 +1,967 @@
+From 0c05879deed2db8872392bc56ac66e75b8e89513 Mon Sep 17 00:00:00 2001
+From: ci <a@b>
+Date: Sat, 26 Dec 2026 13:36:59 -0300
+Subject: [PATCH] regulator: add partial S2MPS19 voltage regulators over the
+ PMIC block
+
+Adds the S2MPS19 regulator driver as a child of the MFD core from patch
+0027. The core gets a second regmap for the PMIC block (address 0x01),
+and creates the "s2mps19-regulator" child device. The core also copies
+the sec_opmode enum from the vendor header.
+
+Ported from the Samsung vendor driver (Linux 4.14),
+LineageOS/android_kernel_samsung_exynos9820 @ a412cfaf86b9:
+- drivers/regulator/s2mps19_regulator.c: descriptors (LDO1-12, LDO15-29,
+  BUCK1-12, BUCK-BOOST), enable/disable, voltage select, enable time,
+  operating mode, ramp delay, voltage time, DT matching.
+- include/linux/mfd/samsung/s2mps19-regulator.h: register addresses, enum
+  and voltage constants, copied by script.
+
+Vendor behaviour kept: LDO13 and LDO14 stay disabled (commented out in
+the vendor tree). Only regulators present in the DT are registered.
+Default operating mode is ON in normal mode, as in the vendor probe.
+
+Not ported yet: OCP and thermal IRQs, QoS work, debugfs and sysfs nodes,
+HQM counters, power-on/off source logging, debug snapshot logging.
+
+Note for review: the vendor probe indexes regulators[] by position but
+looks it up by id. Because LDO13 and LDO14 are absent, the positions of
+later regulators do not match their ids. This port uses a compact table
+and looks up by id, so the mismatch does not arise here. Check the vendor
+behaviour on hardware before relying on it.
+
+Build: drivers/mfd/s2mps19.o and drivers/regulator/s2mps19-regulator.o
+compile with W=1 (clang 18, arm64) on the 6.1 base with 0001-0027.
+checkpatch: clean on new files. Not run on hardware.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016f1i6SrMCWve8LbYKW4R5q
+---
+ drivers/mfd/Kconfig                           |   3 +-
+ drivers/mfd/s2mps19.c                         |  35 +-
+ drivers/regulator/Kconfig                     |  11 +
+ drivers/regulator/Makefile                    |   1 +
+ drivers/regulator/s2mps19-regulator.c         | 514 ++++++++++++++++++
+ include/linux/mfd/samsung/s2mps19-regulator.h | 164 ++++++
+ include/linux/mfd/samsung/s2mps19.h           |  48 +-
+ 7 files changed, 756 insertions(+), 20 deletions(-)
+ create mode 100644 drivers/regulator/s2mps19-regulator.c
+ create mode 100644 include/linux/mfd/samsung/s2mps19-regulator.h
+
+diff --git a/drivers/mfd/Kconfig b/drivers/mfd/Kconfig
+index 4c7df8cd5..a39b40cc4 100644
+--- a/drivers/mfd/Kconfig
++++ b/drivers/mfd/Kconfig
+@@ -1252,11 +1252,12 @@ config MFD_SEC_CORE
+ config MFD_S2MPS19_ACPM
+ 	tristate "Samsung S2MPS19 PMIC core over ACPM (partial)"
+ 	depends on EXYNOS_ACPM_PROTOCOL || COMPILE_TEST
++	select MFD_CORE
+ 	select REGMAP
+ 	help
+ 	  Partial support for the Samsung S2MPS19 PMIC on Exynos9820 phones.
+ 	  Registers are accessed through the ACPM firmware. Only chip
+-	  identification is supported; regulators, RTC and IRQs are not.
++	  identification and regulators are supported; RTC and IRQs are not.
+ 	  Not tested on hardware.
+ 
+ 	  Say M here to build it as a module.
+diff --git a/drivers/mfd/s2mps19.c b/drivers/mfd/s2mps19.c
+index 6760c9723..a2d73956d 100644
+--- a/drivers/mfd/s2mps19.c
++++ b/drivers/mfd/s2mps19.c
+@@ -6,8 +6,9 @@
+  * LineageOS/android_kernel_samsung_exynos9820 @ a412cfaf86b9,
+  * drivers/mfd/s2mps19_core.c. The vendor driver reads the PMIC over ACPM
+  * (exynos_acpm_read_reg) and then creates I2C dummy clients. This port
+- * keeps the ACPM register path and the PMICID check. The sub-devices
+- * (regulator, RTC) and the IRQ path are not ported yet.
++ * keeps the ACPM register path, the PMICID check and the regulator child
++ * device. The RTC child, the IRQ path and the WTSR/SMPL setup are not
++ * ported yet.
+  *
+  * Compile-tested only. Not run on hardware.
+  */
+@@ -15,21 +16,27 @@
+ #include <linux/device.h>
+ #include <linux/err.h>
+ #include <linux/firmware/samsung/exynos-acpm-protocol.h>
++#include <linux/mfd/core.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/regmap.h>
+ #include <linux/mfd/samsung/s2mps19.h>
+ 
++static const struct mfd_cell s2mps19_devs[] = {
++	{ .name = "s2mps19-regulator", },
++};
++
+ static int s2mps19_acpm_reg_read(void *context, unsigned int reg,
+ 				 unsigned int *val)
+ {
+-	struct s2mps19 *s2mps19 = context;
++	struct s2mps19_acpm_bus *bus = context;
++	struct s2mps19 *s2mps19 = bus->s2mps19;
+ 	u8 buf = 0;
+ 	int ret;
+ 
+ 	ret = s2mps19->acpm->ops->pmic.read_reg(s2mps19->acpm, s2mps19->ipc_chan,
+-						S2MPS19_I2C_ADDR_TOP, reg,
++						bus->block, reg,
+ 						s2mps19->acpm_chan, &buf);
+ 	if (ret)
+ 		return ret;
+@@ -41,10 +48,11 @@ static int s2mps19_acpm_reg_read(void *context, unsigned int reg,
+ static int s2mps19_acpm_reg_write(void *context, unsigned int reg,
+ 				  unsigned int val)
+ {
+-	struct s2mps19 *s2mps19 = context;
++	struct s2mps19_acpm_bus *bus = context;
++	struct s2mps19 *s2mps19 = bus->s2mps19;
+ 
+ 	return s2mps19->acpm->ops->pmic.write_reg(s2mps19->acpm, s2mps19->ipc_chan,
+-						  S2MPS19_I2C_ADDR_TOP, reg,
++						  bus->block, reg,
+ 						  s2mps19->acpm_chan, val);
+ }
+ 
+@@ -87,11 +95,19 @@ static int s2mps19_probe(struct platform_device *pdev)
+ 	s2mps19->ipc_chan = ipc_chan;
+ 	s2mps19->acpm_chan = acpm_chan;
+ 
+-	s2mps19->regmap = devm_regmap_init(dev, NULL, s2mps19,
++	s2mps19->top_bus = (struct s2mps19_acpm_bus){ s2mps19, S2MPS19_I2C_ADDR_TOP };
++	s2mps19->regmap = devm_regmap_init(dev, NULL, &s2mps19->top_bus,
+ 					   &s2mps19_regmap_config);
+ 	if (IS_ERR(s2mps19->regmap))
+ 		return dev_err_probe(dev, PTR_ERR(s2mps19->regmap),
+-				     "failed to init regmap\n");
++				     "failed to init TOP regmap\n");
++
++	s2mps19->pmic_bus = (struct s2mps19_acpm_bus){ s2mps19, S2MPS19_I2C_ADDR_PMIC };
++	s2mps19->pmic_regmap = devm_regmap_init(dev, NULL, &s2mps19->pmic_bus,
++						&s2mps19_regmap_config);
++	if (IS_ERR(s2mps19->pmic_regmap))
++		return dev_err_probe(dev, PTR_ERR(s2mps19->pmic_regmap),
++				     "failed to init PMIC regmap\n");
+ 
+ 	ret = regmap_read(s2mps19->regmap, S2MPS19_PMIC_REG_PMICID, &pmicid);
+ 	if (ret)
+@@ -103,7 +119,8 @@ static int s2mps19_probe(struct platform_device *pdev)
+ 
+ 	platform_set_drvdata(pdev, s2mps19);
+ 
+-	return 0;
++	return devm_mfd_add_devices(dev, PLATFORM_DEVID_NONE, s2mps19_devs,
++				    ARRAY_SIZE(s2mps19_devs), NULL, 0, NULL);
+ }
+ 
+ static const struct of_device_id s2mps19_of_match[] = {
+diff --git a/drivers/regulator/Kconfig b/drivers/regulator/Kconfig
+index 4aaae1ba4..5c2ecf576 100644
+--- a/drivers/regulator/Kconfig
++++ b/drivers/regulator/Kconfig
+@@ -1170,6 +1170,17 @@ config REGULATOR_S2MPA01
+ 	 This driver controls Samsung S2MPA01 voltage output regulator
+ 	 via I2C bus. S2MPA01 has 10 Bucks and 26 LDO outputs.
+ 
++config REGULATOR_S2MPS19
++	tristate "Samsung S2MPS19 voltage regulator (partial)"
++	depends on MFD_S2MPS19_ACPM
++	help
++	  This driver supports the voltage regulators (LDOs, BUCKs and the
++	  BUCK-BOOST) of the Samsung S2MPS19 PMIC, accessed through the
++	  ACPM firmware. OCP and thermal IRQs, debugfs and sysfs nodes are
++	  not supported. Not tested on hardware.
++
++	  Say M here to build it as a module.
++
+ config REGULATOR_S2MPS11
+ 	tristate "Samsung S2MPS11/13/14/15/S2MPU02 voltage regulator"
+ 	depends on MFD_SEC_CORE || COMPILE_TEST
+diff --git a/drivers/regulator/Makefile b/drivers/regulator/Makefile
+index 5962307e1..a6397bb16 100644
+--- a/drivers/regulator/Makefile
++++ b/drivers/regulator/Makefile
+@@ -140,6 +140,7 @@ obj-$(CONFIG_REGULATOR_RTQ2134) += rtq2134-regulator.o
+ obj-$(CONFIG_REGULATOR_RTQ6752)	+= rtq6752-regulator.o
+ obj-$(CONFIG_REGULATOR_S2MPA01) += s2mpa01.o
+ obj-$(CONFIG_REGULATOR_S2MPS11) += s2mps11.o
++obj-$(CONFIG_REGULATOR_S2MPS19) += s2mps19-regulator.o
+ obj-$(CONFIG_REGULATOR_S5M8767) += s5m8767.o
+ obj-$(CONFIG_REGULATOR_SC2731) += sc2731-regulator.o
+ obj-$(CONFIG_REGULATOR_SKY81452) += sky81452-regulator.o
+diff --git a/drivers/regulator/s2mps19-regulator.c b/drivers/regulator/s2mps19-regulator.c
+new file mode 100644
+index 000000000..4598542ce
+--- /dev/null
++++ b/drivers/regulator/s2mps19-regulator.c
+@@ -0,0 +1,514 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Samsung S2MPS19 voltage regulators (LDOs, BUCKs, BUCK-BOOST) over the
++ * PMIC block regmap provided by the S2MPS19 MFD core (patch 0027).
++ *
++ * Ported in part from the Samsung vendor driver (Linux 4.14),
++ * LineageOS/android_kernel_samsung_exynos9820 @ a412cfaf86b9,
++ * drivers/regulator/s2mps19_regulator.c.
++ *
++ * Ported: regulator descriptors, enable/disable/is_enabled, voltage select,
++ * enable time, operating mode, ramp delay and DT matching.
++ *
++ * Not ported yet: OCP and thermal IRQs, QoS work, debugfs and sysfs nodes,
++ * HQM counters, power-on/off source logging, the regulator-level debug
++ * snapshot logging. These are left out on purpose and must be added as
++ * separate changes; they are not removed features of the S2MPS19 driver
++ * that this port depends on.
++ *
++ * Compile-tested only. Not run on hardware.
++ */
++
++#include <linux/err.h>
++#include <linux/kernel.h>
++#include <linux/mfd/samsung/s2mps19.h>
++#include <linux/mfd/samsung/s2mps19-regulator.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/regmap.h>
++#include <linux/regulator/driver.h>
++#include <linux/regulator/machine.h>
++#include <linux/regulator/of_regulator.h>
++#include <linux/slab.h>
++
++struct s2mps19_regulator {
++	struct regmap *regmap;
++	unsigned int opmode[S2MPS19_REGULATOR_MAX];
++};
++
++static unsigned int s2mps19_of_map_mode(unsigned int val)
++{
++	switch (val) {
++	case SEC_OPMODE_SUSPEND:	/* ON in Standby Mode */
++		return 0x1;
++	case SEC_OPMODE_MIF:		/* ON in PWREN_MIF mode */
++		return 0x2;
++	case SEC_OPMODE_ON:		/* ON in Normal Mode */
++		return 0x3;
++	default:
++		return 0x3;
++	}
++}
++
++/* Some LDOs support [LPM/Normal]ON mode during suspend state */
++static int s2m_set_mode(struct regulator_dev *rdev, unsigned int mode)
++{
++	struct s2mps19_regulator *sreg = rdev_get_drvdata(rdev);
++	int id = rdev_get_id(rdev);
++
++	sreg->opmode[id] = mode << S2MPS19_ENABLE_SHIFT;
++	return 0;
++}
++
++static int s2m_enable(struct regulator_dev *rdev)
++{
++	struct s2mps19_regulator *sreg = rdev_get_drvdata(rdev);
++
++	return regmap_update_bits(sreg->regmap, rdev->desc->enable_reg,
++				  rdev->desc->enable_mask,
++				  sreg->opmode[rdev_get_id(rdev)]);
++}
++
++static int s2m_disable_regmap(struct regulator_dev *rdev)
++{
++	struct s2mps19_regulator *sreg = rdev_get_drvdata(rdev);
++	unsigned int val;
++
++	if (rdev->desc->enable_is_inverted)
++		val = rdev->desc->enable_mask;
++	else
++		val = 0;
++
++	return regmap_update_bits(sreg->regmap, rdev->desc->enable_reg,
++				  rdev->desc->enable_mask, val);
++}
++
++static int s2m_is_enabled_regmap(struct regulator_dev *rdev)
++{
++	struct s2mps19_regulator *sreg = rdev_get_drvdata(rdev);
++	unsigned int val;
++	int ret;
++
++	ret = regmap_read(sreg->regmap, rdev->desc->enable_reg, &val);
++	if (ret)
++		return ret;
++
++	if (rdev->desc->enable_is_inverted)
++		return (val & rdev->desc->enable_mask) == 0;
++	else
++		return (val & rdev->desc->enable_mask) != 0;
++}
++
++static int get_ramp_delay(int ramp_delay)
++{
++	unsigned char cnt = 0;
++
++	ramp_delay /= 6;
++
++	while (true) {
++		ramp_delay = ramp_delay >> 1;
++		if (ramp_delay == 0)
++			break;
++		cnt++;
++	}
++	return cnt;
++}
++
++static int s2m_set_ramp_delay(struct regulator_dev *rdev, int ramp_delay)
++{
++	struct s2mps19_regulator *sreg = rdev_get_drvdata(rdev);
++	int ramp_shift, reg_id = rdev_get_id(rdev);
++	int ramp_mask = 0x03;
++	int ramp_addr;
++	unsigned int ramp_value;
++
++	ramp_value = get_ramp_delay(ramp_delay / 1000);
++	if (ramp_value > 4)
++		dev_warn(&rdev->dev, "%s: ramp_delay %d not supported\n",
++			 rdev->desc->name, ramp_delay);
++
++	switch (reg_id) {
++	case S2MPS19_BUCK1:
++	case S2MPS19_BUCK4:
++	case S2MPS19_BUCK8:
++		ramp_shift = 6;
++		break;
++	case S2MPS19_BUCK2:
++	case S2MPS19_BUCK6:
++	case S2MPS19_BUCK9:
++	case S2MPS19_BUCK10:
++		ramp_shift = 4;
++		break;
++	case S2MPS19_BUCK3:
++	case S2MPS19_BUCK5:
++	case S2MPS19_BUCK11:
++		ramp_shift = 2;
++		break;
++	case S2MPS19_BUCK7:
++	case S2MPS19_BUCK12:
++	case S2MPS19_BB:
++		ramp_shift = 0;
++		break;
++	default:
++		return -EINVAL;
++	}
++
++	switch (reg_id) {
++	case S2MPS19_BUCK1:
++	case S2MPS19_BUCK2:
++	case S2MPS19_BUCK3:
++	case S2MPS19_BUCK4:
++	case S2MPS19_BUCK5:
++	case S2MPS19_BUCK6:
++	case S2MPS19_BUCK7:
++		ramp_addr = S2MPS19_PMIC_REG_BUCKRAMP;
++		break;
++	case S2MPS19_BUCK8:
++	case S2MPS19_BUCK9:
++	case S2MPS19_BUCK10:
++	case S2MPS19_BUCK11:
++	case S2MPS19_BUCK12:
++	case S2MPS19_BB:
++		ramp_addr = S2MPS19_PMIC_REG_BUCKRAMP2;
++		break;
++	default:
++		return -EINVAL;
++	}
++
++	return regmap_update_bits(sreg->regmap, ramp_addr,
++				  ramp_mask << ramp_shift,
++				  ramp_value << ramp_shift);
++}
++
++static int s2m_get_voltage_sel_regmap(struct regulator_dev *rdev)
++{
++	struct s2mps19_regulator *sreg = rdev_get_drvdata(rdev);
++	unsigned int val;
++	int ret;
++
++	ret = regmap_read(sreg->regmap, rdev->desc->vsel_reg, &val);
++	if (ret)
++		return ret;
++
++	return val & rdev->desc->vsel_mask;
++}
++
++/*
++ * The vendor driver uses a read-modify-write helper for LDO and BB and a
++ * plain write for BUCK. The BUCK VSEL mask is 0xFF, so one
++ * regmap_update_bits() call gives the same result for both.
++ */
++static int s2m_set_voltage_sel_regmap(struct regulator_dev *rdev,
++				      unsigned int sel)
++{
++	struct s2mps19_regulator *sreg = rdev_get_drvdata(rdev);
++
++	return regmap_update_bits(sreg->regmap, rdev->desc->vsel_reg,
++				  rdev->desc->vsel_mask, sel);
++}
++
++static int s2m_set_voltage_time_sel(struct regulator_dev *rdev,
++				    unsigned int old_selector,
++				    unsigned int new_selector)
++{
++	unsigned int ramp_delay = 0;
++	int old_volt, new_volt;
++
++	if (rdev->constraints->ramp_delay)
++		ramp_delay = rdev->constraints->ramp_delay;
++	else if (rdev->desc->ramp_delay)
++		ramp_delay = rdev->desc->ramp_delay;
++
++	if (ramp_delay == 0) {
++		dev_warn(&rdev->dev, "%s: ramp_delay not set\n",
++			 rdev->desc->name);
++		return -EINVAL;
++	}
++
++	/* sanity check */
++	if (!rdev->desc->ops->list_voltage)
++		return -EINVAL;
++
++	old_volt = rdev->desc->ops->list_voltage(rdev, old_selector);
++	new_volt = rdev->desc->ops->list_voltage(rdev, new_selector);
++
++	if (old_selector < new_selector)
++		return DIV_ROUND_UP(new_volt - old_volt, ramp_delay);
++
++	return DIV_ROUND_UP(old_volt - new_volt, ramp_delay);
++}
++
++static const struct regulator_ops s2mps19_ldo_ops = {
++	.list_voltage		= regulator_list_voltage_linear,
++	.map_voltage		= regulator_map_voltage_linear,
++	.is_enabled		= s2m_is_enabled_regmap,
++	.enable			= s2m_enable,
++	.disable		= s2m_disable_regmap,
++	.get_voltage_sel	= s2m_get_voltage_sel_regmap,
++	.set_voltage_sel	= s2m_set_voltage_sel_regmap,
++	.set_voltage_time_sel	= s2m_set_voltage_time_sel,
++	.set_mode		= s2m_set_mode,
++};
++
++static const struct regulator_ops s2mps19_buck_ops = {
++	.list_voltage		= regulator_list_voltage_linear,
++	.map_voltage		= regulator_map_voltage_linear,
++	.is_enabled		= s2m_is_enabled_regmap,
++	.enable			= s2m_enable,
++	.disable		= s2m_disable_regmap,
++	.get_voltage_sel	= s2m_get_voltage_sel_regmap,
++	.set_voltage_sel	= s2m_set_voltage_sel_regmap,
++	.set_voltage_time_sel	= s2m_set_voltage_time_sel,
++	.set_mode		= s2m_set_mode,
++	.set_ramp_delay		= s2m_set_ramp_delay,
++};
++
++static const struct regulator_ops s2mps19_bb_ops = {
++	.list_voltage		= regulator_list_voltage_linear,
++	.map_voltage		= regulator_map_voltage_linear,
++	.is_enabled		= s2m_is_enabled_regmap,
++	.enable			= s2m_enable,
++	.disable		= s2m_disable_regmap,
++	.get_voltage_sel	= s2m_get_voltage_sel_regmap,
++	.set_voltage_sel	= s2m_set_voltage_sel_regmap,
++	.set_voltage_time_sel	= s2m_set_voltage_time_sel,
++	.set_mode		= s2m_set_mode,
++};
++
++/* Descriptor macros and table, copied from the vendor driver. */
++#define _BUCK(macro)	S2MPS19_BUCK##macro
++#define _buck_ops(num)	s2mps19_buck_ops##num
++#define _LDO(macro)		S2MPS19_LDO##macro
++#define _ldo_ops(num)	s2mps19_ldo_ops##num
++#define _BB(macro)		S2MPS19_BB##macro
++#define _bb_ops(num)	s2mps19_bb_ops##num
++
++#define _REG(ctrl)		S2MPS19_PMIC_REG##ctrl
++#define _TIME(macro)	S2MPS19_ENABLE_TIME##macro
++
++#define _LDO_MIN(group)		S2MPS19_LDO_MIN##group
++#define _LDO_STEP(group)	S2MPS19_LDO_STEP##group
++#define _BUCK_MIN(group)	S2MPS19_BUCK_MIN##group
++#define _BUCK_STEP(group)	S2MPS19_BUCK_STEP##group
++#define _BB_MIN(group)		S2MPS19_BB_MIN##group
++#define _BB_STEP(group)		S2MPS19_BB_STEP##group
++
++#define BUCK_DESC(_name, _id, _ops, g, v, e, t)	{	\
++	.name		= _name,				\
++	.id			= _id,					\
++	.ops		= _ops,					\
++	.type		= REGULATOR_VOLTAGE,			\
++	.owner		= THIS_MODULE,				\
++	.min_uV		= _BUCK_MIN(g),					\
++	.uV_step	= _BUCK_STEP(g),					\
++	.n_voltages	= S2MPS19_BUCK_N_VOLTAGES,		\
++	.vsel_reg	= v,					\
++	.vsel_mask	= S2MPS19_BUCK_VSEL_MASK,		\
++	.enable_reg	= e,					\
++	.enable_mask	= S2MPS19_ENABLE_MASK,			\
++	.enable_time	= t,					\
++	.of_map_mode	= s2mps19_of_map_mode			\
++}
++
++#define LDO_DESC(_name, _id, _ops, g, v, e, t)	{	\
++	.name		= _name,				\
++	.id			= _id,					\
++	.ops		= _ops,					\
++	.type		= REGULATOR_VOLTAGE,			\
++	.owner		= THIS_MODULE,				\
++	.min_uV		= _LDO_MIN(g),					\
++	.uV_step	= _LDO_STEP(g),					\
++	.n_voltages	= S2MPS19_LDO_N_VOLTAGES,		\
++	.vsel_reg	= v,					\
++	.vsel_mask	= S2MPS19_LDO_VSEL_MASK,		\
++	.enable_reg	= e,					\
++	.enable_mask	= S2MPS19_ENABLE_MASK,			\
++	.enable_time	= t,					\
++	.of_map_mode	= s2mps19_of_map_mode			\
++}
++
++#define BB_DESC(_name, _id, _ops, g, v, e, t)	{	\
++	.name		= _name,				\
++	.id			= _id,					\
++	.ops		= _ops,					\
++	.type		= REGULATOR_VOLTAGE,			\
++	.owner		= THIS_MODULE,				\
++	.min_uV		= _BB_MIN(),				\
++	.uV_step	= _BB_STEP(),				\
++	.n_voltages	= S2MPS19_BB_N_VOLTAGES,		\
++	.vsel_reg	= v,					\
++	.vsel_mask	= S2MPS19_BB_VSEL_MASK,		\
++	.enable_reg	= e,					\
++	.enable_mask	= S2MPS19_ENABLE_MASK,			\
++	.enable_time	= t,					\
++	.of_map_mode	= s2mps19_of_map_mode			\
++}
++
++static const struct regulator_desc s2mps19_regulator_desc[] = {
++	/* name, id, ops, group, vsel_reg, enable_reg, ramp_delay */
++	LDO_DESC("LDO1M", _LDO(1), &s2mps19_ldo_ops, 3,
++	_REG(_L1CTRL), _REG(_L1CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO2M", _LDO(2), &s2mps19_ldo_ops, 2,
++	_REG(_L2CTRL), _REG(_L2CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO3M", _LDO(3), &s2mps19_ldo_ops, 3,
++	_REG(_L3CTRL), _REG(_L3CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO4M", _LDO(4), &s2mps19_ldo_ops, 1,
++	_REG(_L4CTRL), _REG(_L4CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO5M", _LDO(5), &s2mps19_ldo_ops, 5,
++	_REG(_L5CTRL), _REG(_L5CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO6M", _LDO(6), &s2mps19_ldo_ops, 5,
++	_REG(_L6CTRL), _REG(_L6CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO7M", _LDO(7), &s2mps19_ldo_ops, 5,
++	_REG(_L7CTRL), _REG(_L7CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO8M", _LDO(8), &s2mps19_ldo_ops, 5,
++	_REG(_L8CTRL), _REG(_L8CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO9M", _LDO(9), &s2mps19_ldo_ops, 3,
++	_REG(_L9CTRL), _REG(_L9CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO10M", _LDO(10), &s2mps19_ldo_ops, 3,
++	_REG(_L10CTRL), _REG(_L10CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO11M", _LDO(11), &s2mps19_ldo_ops, 1,
++	_REG(_L11CTRL), _REG(_L11CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO12M", _LDO(12), &s2mps19_ldo_ops, 2,
++	_REG(_L12CTRL), _REG(_L12CTRL), _TIME(_LDO)),
++	/*
++	 * LDO13 and LDO14 are disabled in the vendor tree. Kept commented:
++	 * LDO_DESC("LDO13M", _LDO(13), &s2mps19_ldo_ops, 2,
++	 * _REG(_L13CTRL), _REG(_L13CTRL), _TIME(_LDO)),
++	 * LDO_DESC("LDO14M", _LDO(14), &s2mps19_ldo_ops, 2,
++	 * _REG(_L14CTRL), _REG(_L14CTRL), _TIME(_LDO)),
++	 */
++	LDO_DESC("LDO15M", _LDO(15), &s2mps19_ldo_ops, 2,
++	_REG(_L15CTRL), _REG(_L15CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO16M", _LDO(16), &s2mps19_ldo_ops, 2,
++	_REG(_L16CTRL), _REG(_L16CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO17M", _LDO(17), &s2mps19_ldo_ops, 1,
++	_REG(_L17CTRL), _REG(_L17CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO18M", _LDO(18), &s2mps19_ldo_ops, 3,
++	_REG(_L18CTRL), _REG(_L18CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO19M", _LDO(19), &s2mps19_ldo_ops, 1,
++	_REG(_L19CTRL), _REG(_L19CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO20M", _LDO(20), &s2mps19_ldo_ops, 2,
++	_REG(_L20CTRL), _REG(_L20CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO21M", _LDO(21), &s2mps19_ldo_ops, 1,
++	_REG(_L21CTRL), _REG(_L21CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO22M", _LDO(22), &s2mps19_ldo_ops, 1,
++	_REG(_L22CTRL), _REG(_L22CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO23M", _LDO(23), &s2mps19_ldo_ops, 3,
++	_REG(_L23CTRL), _REG(_L23CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO24M", _LDO(24), &s2mps19_ldo_ops, 2,
++	_REG(_L24CTRL), _REG(_L24CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO25M", _LDO(25), &s2mps19_ldo_ops, 1,
++	_REG(_L25CTRL), _REG(_L25CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO26M", _LDO(26), &s2mps19_ldo_ops, 2,
++	_REG(_L26CTRL), _REG(_L26CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO27M", _LDO(27), &s2mps19_ldo_ops, 2,
++	_REG(_L27CTRL), _REG(_L27CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO28M", _LDO(28), &s2mps19_ldo_ops, 1,
++	_REG(_L28CTRL), _REG(_L28CTRL), _TIME(_LDO)),
++	LDO_DESC("LDO29M", _LDO(29), &s2mps19_ldo_ops, 2,
++	_REG(_L29CTRL), _REG(_L29CTRL), _TIME(_LDO)),
++	BUCK_DESC("BUCK1M", _BUCK(1), &s2mps19_buck_ops, 1,
++	_REG(_B1M_OUT1), _REG(_B1M_CTRL), _TIME(_BUCK)),
++	BUCK_DESC("BUCK2M", _BUCK(2), &s2mps19_buck_ops, 1,
++	_REG(_B2M_OUT1), _REG(_B2M_CTRL), _TIME(_BUCK)),
++	BUCK_DESC("BUCK3M", _BUCK(3), &s2mps19_buck_ops, 1,
++	_REG(_B3M_OUT1), _REG(_B3M_CTRL), _TIME(_BUCK)),
++	BUCK_DESC("BUCK4M", _BUCK(4), &s2mps19_buck_ops, 1,
++	_REG(_B4M_OUT1), _REG(_B4M_CTRL), _TIME(_BUCK)),
++	BUCK_DESC("BUCK5M", _BUCK(5), &s2mps19_buck_ops, 1,
++	_REG(_B5M_OUT1), _REG(_B5M_CTRL), _TIME(_BUCK)),
++	BUCK_DESC("BUCK6M", _BUCK(6), &s2mps19_buck_ops, 1,
++	_REG(_B6M_OUT), _REG(_B6M_CTRL), _TIME(_BUCK)),
++	BUCK_DESC("BUCK7M", _BUCK(7), &s2mps19_buck_ops, 1,
++	_REG(_B7M_OUT), _REG(_B7M_CTRL), _TIME(_BUCK)),
++	BUCK_DESC("BUCK8M", _BUCK(8), &s2mps19_buck_ops, 1,
++	_REG(_B8M_OUT), _REG(_B8M_CTRL), _TIME(_BUCK)),
++	BUCK_DESC("BUCK9M", _BUCK(9), &s2mps19_buck_ops, 1,
++	_REG(_B9M_OUT), _REG(_B9M_CTRL), _TIME(_BUCK)),
++	BUCK_DESC("BUCK10M", _BUCK(10), &s2mps19_buck_ops, 1,
++	_REG(_B10M_OUT1), _REG(_B10M_CTRL), _TIME(_BUCK)),
++	BUCK_DESC("BUCK11M", _BUCK(11), &s2mps19_buck_ops, 1,
++	_REG(_B11M_OUT), _REG(_B11M_CTRL), _TIME(_BUCK)),
++	BUCK_DESC("BUCK12M", _BUCK(12), &s2mps19_buck_ops, 2,
++	_REG(_B12M_OUT), _REG(_B12M_CTRL), _TIME(_BUCK)),
++	BB_DESC("BBM", _BB(), &s2mps19_bb_ops, 1,
++	_REG(_BBM_OUT), _REG(_BBM_CTRL), _TIME(_BB)),
++};
++
++static int s2mps19_regulator_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct s2mps19 *s2mps19 = dev_get_drvdata(dev->parent);
++	struct s2mps19_regulator *sreg;
++	struct regulator_config config = { };
++	struct of_regulator_match *matches;
++	struct device_node *np;
++	struct regulator_dev *rdev;
++	unsigned int i;
++	int ret;
++
++	np = of_get_child_by_name(dev->parent->of_node, "regulators");
++	if (!np)
++		return dev_err_probe(dev, -ENODEV, "missing regulators node\n");
++
++	sreg = devm_kzalloc(dev, sizeof(*sreg), GFP_KERNEL);
++	if (!sreg) {
++		of_node_put(np);
++		return -ENOMEM;
++	}
++
++	matches = devm_kcalloc(dev, ARRAY_SIZE(s2mps19_regulator_desc),
++			       sizeof(*matches), GFP_KERNEL);
++	if (!matches) {
++		of_node_put(np);
++		return -ENOMEM;
++	}
++
++	for (i = 0; i < ARRAY_SIZE(s2mps19_regulator_desc); i++)
++		matches[i].name = s2mps19_regulator_desc[i].name;
++
++	ret = of_regulator_match(dev, np, matches,
++				 ARRAY_SIZE(s2mps19_regulator_desc));
++	of_node_put(np);
++	if (ret < 0)
++		return dev_err_probe(dev, ret, "failed to match regulators\n");
++
++	sreg->regmap = s2mps19->pmic_regmap;
++
++	for (i = 0; i < ARRAY_SIZE(s2mps19_regulator_desc); i++) {
++		const struct regulator_desc *desc = &s2mps19_regulator_desc[i];
++
++		/* Only regulators described in the DT are registered */
++		if (!matches[i].of_node)
++			continue;
++
++		config.dev = dev;
++		config.init_data = matches[i].init_data;
++		config.driver_data = sreg;
++		config.of_node = matches[i].of_node;
++
++		/* Same default as the vendor driver: ON in normal mode */
++		sreg->opmode[desc->id] = desc->enable_mask;
++
++		rdev = devm_regulator_register(dev, desc, &config);
++		if (IS_ERR(rdev))
++			return dev_err_probe(dev, PTR_ERR(rdev),
++					     "failed to register %s\n",
++					     desc->name);
++	}
++
++	return 0;
++}
++
++static struct platform_driver s2mps19_regulator_driver = {
++	.driver = {
++		.name = "s2mps19-regulator",
++	},
++	.probe = s2mps19_regulator_probe,
++};
++module_platform_driver(s2mps19_regulator_driver);
++
++MODULE_ALIAS("platform:s2mps19-regulator");
++MODULE_DESCRIPTION("Samsung S2MPS19 voltage regulators (partial port)");
++MODULE_LICENSE("GPL");
+diff --git a/include/linux/mfd/samsung/s2mps19-regulator.h b/include/linux/mfd/samsung/s2mps19-regulator.h
+new file mode 100644
+index 000000000..6d67b73b0
+--- /dev/null
++++ b/include/linux/mfd/samsung/s2mps19-regulator.h
+@@ -0,0 +1,164 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Samsung S2MPS19 voltage regulator definitions.
++ *
++ * Copied from the Samsung vendor tree (Linux 4.14),
++ * LineageOS/android_kernel_samsung_exynos9820 @ a412cfaf86b9,
++ * vendor s2mps19-regulator.h. Register addresses,
++ * enum and voltage constants are unchanged. Values were copied by script,
++ * not typed by hand.
++ *
++ * LDO13 and LDO14 are commented out in the vendor tree and are kept so.
++ */
++
++#ifndef __LINUX_MFD_SAMSUNG_S2MPS19_REGULATOR_H
++#define __LINUX_MFD_SAMSUNG_S2MPS19_REGULATOR_H
++
++/* PMIC block registers used by the regulator driver */
++#define S2MPS19_PMIC_REG_B1M_CTRL	0x1D
++#define S2MPS19_PMIC_REG_B1M_OUT1	0x1E
++#define S2MPS19_PMIC_REG_B1M_OUT2	0x1F
++#define S2MPS19_PMIC_REG_B2M_CTRL	0x20
++#define S2MPS19_PMIC_REG_B2M_OUT1	0x21
++#define S2MPS19_PMIC_REG_B2M_OUT2	0x22
++#define S2MPS19_PMIC_REG_B3M_CTRL	0x23
++#define S2MPS19_PMIC_REG_B3M_OUT1	0x24
++#define S2MPS19_PMIC_REG_B3M_OUT2	0x25
++#define S2MPS19_PMIC_REG_B4M_CTRL	0x26
++#define S2MPS19_PMIC_REG_B4M_OUT1	0x27
++#define S2MPS19_PMIC_REG_B4M_OUT2	0x28
++#define S2MPS19_PMIC_REG_B5M_CTRL	0x29
++#define S2MPS19_PMIC_REG_B5M_OUT1	0x2A
++#define S2MPS19_PMIC_REG_B5M_OUT2	0x2B
++#define S2MPS19_PMIC_REG_B6M_CTRL	0x2C
++#define S2MPS19_PMIC_REG_B6M_OUT	0x2D
++#define S2MPS19_PMIC_REG_B7M_CTRL	0x2E
++#define S2MPS19_PMIC_REG_B7M_OUT	0x2F
++#define S2MPS19_PMIC_REG_B8M_CTRL	0x30
++#define S2MPS19_PMIC_REG_B8M_OUT	0x31
++#define S2MPS19_PMIC_REG_B9M_CTRL	0x32
++#define S2MPS19_PMIC_REG_B9M_OUT	0x33
++#define S2MPS19_PMIC_REG_B10M_CTRL	0x34
++#define S2MPS19_PMIC_REG_B10M_OUT1	0x35
++#define S2MPS19_PMIC_REG_B10M_OUT2	0x36
++#define S2MPS19_PMIC_REG_B11M_CTRL	0x37
++#define S2MPS19_PMIC_REG_B11M_OUT	0x38
++#define S2MPS19_PMIC_REG_B12M_CTRL	0x39
++#define S2MPS19_PMIC_REG_B12M_OUT	0x3A
++#define S2MPS19_PMIC_REG_BBM_CTRL	0x3B
++#define S2MPS19_PMIC_REG_BBM_OUT	0x3C
++#define S2MPS19_PMIC_REG_BUCKRAMP	0x3D
++#define S2MPS19_PMIC_REG_BUCKRAMP2	0x3E
++#define S2MPS19_PMIC_REG_L1CTRL		0x46
++#define S2MPS19_PMIC_REG_L2CTRL		0x47
++#define S2MPS19_PMIC_REG_L3CTRL		0x48
++#define S2MPS19_PMIC_REG_L4CTRL		0x49
++#define S2MPS19_PMIC_REG_L5CTRL		0x4A
++#define S2MPS19_PMIC_REG_L6CTRL		0x4B
++#define S2MPS19_PMIC_REG_L7CTRL		0x4C
++#define S2MPS19_PMIC_REG_L8CTRL		0x4D
++#define S2MPS19_PMIC_REG_L9CTRL		0x4E
++#define S2MPS19_PMIC_REG_L10CTRL	0x4F
++#define S2MPS19_PMIC_REG_L11CTRL	0x50
++#define S2MPS19_PMIC_REG_L12CTRL	0x51
++#define S2MPS19_PMIC_REG_L13CTRL	0x52
++#define S2MPS19_PMIC_REG_L14CTRL	0x53
++#define S2MPS19_PMIC_REG_L15CTRL	0x54
++#define S2MPS19_PMIC_REG_L16CTRL	0x55
++#define S2MPS19_PMIC_REG_L17CTRL	0x56
++#define S2MPS19_PMIC_REG_L18CTRL	0x57
++#define S2MPS19_PMIC_REG_L19CTRL	0x58
++#define S2MPS19_PMIC_REG_L20CTRL	0x59
++#define S2MPS19_PMIC_REG_L21CTRL	0x5A
++#define S2MPS19_PMIC_REG_L22CTRL	0x5B
++#define S2MPS19_PMIC_REG_L23CTRL	0x5C
++#define S2MPS19_PMIC_REG_L24CTRL	0x5D
++#define S2MPS19_PMIC_REG_L25CTRL	0x5E
++#define S2MPS19_PMIC_REG_L26CTRL	0x5F
++#define S2MPS19_PMIC_REG_L27CTRL	0x60
++#define S2MPS19_PMIC_REG_L28CTRL	0x61
++#define S2MPS19_PMIC_REG_L29CTRL	0x62
++
++enum S2MPS19_regulators {
++	S2MPS19_LDO1,
++	S2MPS19_LDO2,
++	S2MPS19_LDO3,
++	S2MPS19_LDO4,
++	S2MPS19_LDO5,
++	S2MPS19_LDO6,
++	S2MPS19_LDO7,
++	S2MPS19_LDO8,
++	S2MPS19_LDO9,
++	S2MPS19_LDO10,
++	S2MPS19_LDO11,
++	S2MPS19_LDO12,
++	/* S2MPS19_LDO13, */
++	/* S2MPS19_LDO14, */
++	S2MPS19_LDO15,
++	S2MPS19_LDO16,
++	S2MPS19_LDO17,
++	S2MPS19_LDO18,
++	S2MPS19_LDO19,
++	S2MPS19_LDO20,
++	S2MPS19_LDO21,
++	S2MPS19_LDO22,
++	S2MPS19_LDO23,
++	S2MPS19_LDO24,
++	S2MPS19_LDO25,
++	S2MPS19_LDO26,
++	S2MPS19_LDO27,
++	S2MPS19_LDO28,
++	S2MPS19_LDO29,
++	S2MPS19_BUCK1,
++	S2MPS19_BUCK2,
++	S2MPS19_BUCK3,
++	S2MPS19_BUCK4,
++	S2MPS19_BUCK5,
++	S2MPS19_BUCK6,
++	S2MPS19_BUCK7,
++	S2MPS19_BUCK8,
++	S2MPS19_BUCK9,
++	S2MPS19_BUCK10,
++	S2MPS19_BUCK11,
++	S2MPS19_BUCK12,
++	S2MPS19_BB,
++	S2MPS19_REG_MAX,
++};
++
++#define S2MPS19_BUCK_MIN1	300000
++#define S2MPS19_BUCK_STEP1	6250
++#define S2MPS19_BUCK_MIN2	600000
++#define S2MPS19_BUCK_STEP2	12500
++#define S2MPS19_LDO_MIN1	700000
++#define S2MPS19_LDO_STEP1	25000
++#define S2MPS19_LDO_MIN2	1800000
++#define S2MPS19_LDO_STEP2	25000
++#define S2MPS19_LDO_MIN3	700000
++#define S2MPS19_LDO_STEP3	12500
++#define S2MPS19_LDO_MIN4	400000
++#define S2MPS19_LDO_STEP4	12500
++#define S2MPS19_LDO_MIN5	300000
++#define S2MPS19_LDO_STEP5	25000
++#define S2MPS19_BB_MIN		2600000
++#define S2MPS19_BB_STEP		12500
++
++#define S2MPS19_LDO_VSEL_MASK	0x3F
++#define S2MPS19_BUCK_VSEL_MASK	0xFF
++#define S2MPS19_BB_VSEL_MASK	0xFF
++#define S2MPS19_ENABLE_SHIFT	0x06
++#define S2MPS19_ENABLE_MASK	(0x03 << S2MPS19_ENABLE_SHIFT)
++#define S2MPS19_SW_ENABLE_MASK	0x03
++#define S2MPS19_RAMP_DELAY	6000
++
++#define S2MPS19_ENABLE_TIME_LDO		128
++#define S2MPS19_ENABLE_TIME_BUCK	130
++#define S2MPS19_ENABLE_TIME_BB		160
++
++#define S2MPS19_LDO_N_VOLTAGES	(S2MPS19_LDO_VSEL_MASK + 1)
++#define S2MPS19_BUCK_N_VOLTAGES (S2MPS19_BUCK_VSEL_MASK + 1)
++#define S2MPS19_BB_N_VOLTAGES (S2MPS19_BB_VSEL_MASK + 1)
++
++#define S2MPS19_PMIC_EN_SHIFT	6
++#define S2MPS19_REGULATOR_MAX (S2MPS19_REG_MAX)
++
++#endif /* __LINUX_MFD_SAMSUNG_S2MPS19_REGULATOR_H */
+diff --git a/include/linux/mfd/samsung/s2mps19.h b/include/linux/mfd/samsung/s2mps19.h
+index ff07391ef..d43a47a9b 100644
+--- a/include/linux/mfd/samsung/s2mps19.h
++++ b/include/linux/mfd/samsung/s2mps19.h
+@@ -6,8 +6,7 @@
+  * LineageOS/android_kernel_samsung_exynos9820 @ a412cfaf86b9:
+  *   vendor s2mps19.h (struct s2mps19)
+  *   vendor s2mps19-regulator.h (S2MPS19_PMIC_REG_PMICID)
+- * Only the chip identification path is ported so far. Regulator, RTC,
+- * IRQ, WTSR/SMPL and ADC data are not ported yet.
++ * The RTC, IRQ, WTSR/SMPL and ADC data are not ported yet.
+  */
+ 
+ #ifndef __LINUX_MFD_SAMSUNG_S2MPS19_H
+@@ -20,8 +19,8 @@ struct device;
+ struct regmap;
+ 
+ /*
+- * Address space selector for the ACPM PMIC channel. The vendor driver
+- * passes the I2C address of each logical block here.
++ * Block selectors for the ACPM PMIC channel. The vendor driver passes the
++ * I2C address of each logical block here.
+  */
+ #define S2MPS19_I2C_ADDR_TOP		0x00
+ #define S2MPS19_I2C_ADDR_PMIC		0x01
+@@ -30,19 +29,48 @@ struct regmap;
+ 
+ #define S2MPS19_PMIC_REG_PMICID		0x00
+ 
++/*
++ * Regulator operating modes, from the vendor s2mps19.h (sec_opmode).
++ * SEC_OPMODE_TCXO and SEC_OPMODE_MIF share the value 0x2.
++ */
++enum sec_opmode {
++	SEC_OPMODE_OFF,
++	SEC_OPMODE_SUSPEND,
++	SEC_OPMODE_LOWPOWER,
++	SEC_OPMODE_ON,
++	SEC_OPMODE_TCXO = 0x2,
++	SEC_OPMODE_MIF = 0x2,
++};
++
++/**
++ * struct s2mps19_acpm_bus - one block of the PMIC behind ACPM
++ * @s2mps19:	owning core
++ * @block:	block selector (S2MPS19_I2C_ADDR_*)
++ */
++struct s2mps19_acpm_bus {
++	struct s2mps19 *s2mps19;
++	u8 block;
++};
++
+ /**
+  * struct s2mps19 - S2MPS19 core state
+- * @dev:	parent device
+- * @acpm:	ACPM protocol handle used for register access
+- * @regmap:	register map over the ACPM PMIC channel (TOP block only)
+- * @ipc_chan:	ACPM IPC channel id (DT: acpm-ipc-channel)
+- * @acpm_chan:	ACPM PMIC channel number (DT: acpm-speedy-channel)
+- * @pmic_rev:	PMIC revision read from PMICID
++ * @dev:		parent device
++ * @acpm:		ACPM protocol handle used for register access
++ * @regmap:		regmap for the TOP block
++ * @pmic_regmap:	regmap for the PMIC block (regulators)
++ * @top_bus:		bus context of @regmap
++ * @pmic_bus:		bus context of @pmic_regmap
++ * @ipc_chan:		ACPM IPC channel id (DT: acpm-ipc-channel)
++ * @acpm_chan:		ACPM PMIC channel number (DT: acpm-speedy-channel)
++ * @pmic_rev:		PMIC revision read from PMICID
+  */
+ struct s2mps19 {
+ 	struct device *dev;
+ 	struct acpm_handle *acpm;
+ 	struct regmap *regmap;
++	struct regmap *pmic_regmap;
++	struct s2mps19_acpm_bus top_bus;
++	struct s2mps19_acpm_bus pmic_bus;
+ 	unsigned int ipc_chan;
+ 	u8 acpm_chan;
+ 	u8 pmic_rev;
+-- 
+2.43.0
+

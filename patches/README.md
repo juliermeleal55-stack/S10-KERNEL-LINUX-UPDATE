@@ -44,6 +44,7 @@ The example name is a future placeholder, not an existing patch.
 25. `0025` — DTS: alive pin banks, volume and power keys.
 26. `0026` — DTS: UFS disabled for first boot tests.
 27. `0027` — partial S2MPS19 PMIC core over ACPM (PMICID read only). Compile-tested (W=1); not run on hardware.
+28. `0028` — partial S2MPS19 voltage regulators (LDO, BUCK, BUCK-BOOST) and PMIC block regmap. Compile-tested (W=1); not run on hardware.
 
 None of 0013-0026 has been tested on hardware. No patch carries a `Signed-off-by`; a person must add it before any upstream submission.
 

@@ -150,3 +150,13 @@ Owner chose the 6.1 path for One UI custom ROMs.
 - Not done in this patch: regulator, RTC, IRQ, WTSR/SMPL, ADC, the DT node.
 - Vendor values are used as in the Samsung source: `acpm-ipc-channel` 2, `acpm-speedy-channel` 0, PMIC node `reg` 0x00 (from `exynos9820-beyond2lte_common.dtsi` in the vendor tree).
 - Nothing has run on hardware.
+
+## Fifteenth pass (2026-12-26): S2MPS19 regulators
+- Added patch `0028-regulator-add-partial-S2MPS19-voltage-regulators.patch`: `drivers/regulator/s2mps19-regulator.c`, `include/linux/mfd/samsung/s2mps19-regulator.h`, the PMIC block regmap in the MFD core, the `s2mps19-regulator` child cell, and the `sec_opmode` enum.
+- Copied from vendor (4.14, `a412cfaf86b9`): register addresses, the regulator enum, voltage constants, the descriptor macros and table, the ramp delay logic. Header values were copied by script, not typed by hand.
+- Compile errors found and fixed during the build: missing `sec_opmode` enum; missing `<linux/regulator/machine.h>` for `rdev->constraints`.
+- Checks: `drivers/mfd/s2mps19.o` and `drivers/regulator/s2mps19-regulator.o` compile with `W=1` (clang 18, arm64, 0 warnings) on the 6.1 base with 0001-0027 (and 0028 for the regulator). checkpatch clean on new files. The config was set by hand in the copied `.config`/`auto.conf`/`autoconf.h`; a full config and a full `Image` were not built.
+- Vendor issue noted for review: the vendor probe indexes `regulators[]` by position, but looks entries up by `id`. With LDO13/LDO14 absent, positions shift. This port avoids the problem by using a compact table and id lookup. To confirm on hardware, not validated.
+- Not ported yet: OCP and thermal IRQs, QoS work, debugfs and sysfs nodes, HQM counters, power-on/off source logging, debug snapshot logging.
+- Not added: DT regulator nodes for `beyond2lte` (values exist in the vendor DTS `exynos9820-beyond2lte_common.dtsi`; to be added with source citations), `samsung,acpm-ipc` in the PMIC node.
+- Nothing has run on hardware.
