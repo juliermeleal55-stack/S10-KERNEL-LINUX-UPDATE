@@ -32,7 +32,8 @@ vendor 4.14 kernel with a vendor partition, Samsung HALs and TrustZone services.
 ## Power and CPU
 - **partial:** clocks (0004-0005), ACPM (0006-0009), power domains (0017),
   TMU (0018), OPPs (0019), CPU hotplug hooks (0022-0023).
-- **missing:** PMIC S2MPS19 MFD and regulators.
+- **partial:** PMIC S2MPS19 MFD and regulators (0027-0033, disabled in the DT;
+  no IRQ or RTC).
 - **missing:** suspend/resume (not supported; keep off).
 
 ## Connectivity and peripherals

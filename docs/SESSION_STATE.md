@@ -185,3 +185,18 @@ Owner chose the 6.1 path for One UI custom ROMs.
 - Compile config for `i2c-exynos5.o`: `CONFIG_I2C` and `CONFIG_I2C_EXYNOS5` set by hand, as in earlier passes.
 - Not done: the HSI2C_45 DTS node and its pinctrl; the MAX77705 MFD core; the IRQ pin check for `gpa1`.
 - Nothing has run on hardware.
+
+## Nineteenth pass (2026-12-26): verification of 0027-0031 and PMIC safety
+**Checked**
+- `scripts/check-patches.sh` (GCC 13.3) now also builds `drivers/mfd`, `drivers/regulator` and `drivers/i2c/busses`. It passes on a clean 6.1.196 tree with 0001-0033, and the full arm64 `Image` links.
+- S2MPS19 regulator descriptors (group, select and enable registers) and the header constants match the vendor files at `a412cfaf86b9`.
+- The ACPM PMIC message layout and function codes match the vendor `acpm_mfd.h`. The IPC and SPEEDY channels (2, 0) match the live device tree.
+- The test `/init` runs under QEMU `virt` with this `Image`: `qemu-system-aarch64 -M virt -cpu cortex-a76 -m 1G -nographic -kernel Image -initrd initramfs.cpio.gz -append console=ttyAMA0`. This says nothing about the phone.
+
+**Fixed**
+- Linux 6.1 switches off, 30 s after boot, every enabled regulator that has no consumer and is not always-on. With 0029 that was 11 rails (LDO2, 10-12, 15, 18, 22-25, 28). 0032 skips disabled nodes and 0033 disables those rails.
+- Register read-modify-write now uses the firmware update command (0032).
+- The PMIC node is disabled until a first boot has worked (0033).
+
+**Exact next action**
+Review and build U-Boot for this model and document the load layout. MAX77705 work can continue in parallel, compile-only.

@@ -26,11 +26,12 @@ m defconfig   # generic arm64 config, only for compile testing; not a device con
     -e EXYNOS_ACPM_THERMAL \
     -e POWER_RESET -e POWER_RESET_SYSCON -e REBOOT_MODE -e SYSCON_REBOOT_MODE \
     -e PSTORE -e PSTORE_RAM -e PSTORE_CONSOLE \
-    -e FB -e FB_SIMPLE -e FRAMEBUFFER_CONSOLE -e KEYBOARD_GPIO
+    -e FB -e FB_SIMPLE -e FRAMEBUFFER_CONSOLE -e KEYBOARD_GPIO \
+    -e MFD_S2MPS19_ACPM -e REGULATOR_S2MPS19 -e I2C_EXYNOS5
 m olddefconfig
 m -j"$(nproc)" W=1 drivers/pinctrl/samsung/ drivers/clk/samsung/ \
     drivers/mailbox/ drivers/firmware/samsung/ drivers/soc/samsung/ \
     drivers/thermal/samsung/ drivers/phy/samsung/ drivers/ufs/host/ \
-    drivers/usb/dwc3/
+    drivers/usb/dwc3/ drivers/mfd/ drivers/regulator/ drivers/i2c/busses/
 m exynos/exynos9820-beyond2lte.dtb
 echo "OK: patches applied and patched directories compiled"

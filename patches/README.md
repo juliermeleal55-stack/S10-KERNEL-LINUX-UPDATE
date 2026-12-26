@@ -48,7 +48,9 @@ The example name is a future placeholder, not an existing patch.
 29. `0029` — beyond2lte: S2MPS19 PMIC node and its 34 regulator nodes, values from the vendor DTS. DTB compiles (manual dtc); not booted.
 30. `0030` — dt-bindings: `mfd/samsung,s2mps19.yaml`. Schema checked by hand (YAML parse, DTB properties and regulator names); `dt_binding_check` not run (dtschema not installed). Maintainers left empty on purpose.
 31. `0031` — i2c: exynos5 HSI2C clears the USI reset for USI v2 controllers (DT `samsung,usi-i2c-v2`). Compile-tested (W=1); not run on hardware.
+32. `0032` — S2MPS19: update bits through the ACPM firmware; skip disabled regulator nodes.
+33. `0033` — beyond2lte: disable the PMIC and the 11 rails without `regulator-always-on`.
 
-None of 0013-0026 has been tested on hardware. No patch carries a `Signed-off-by`; a person must add it before any upstream submission.
+None of 0013-0033 has been tested on hardware. No patch carries a `Signed-off-by`; a person must add it before any upstream submission.
 
 Run `scripts/check-patches.sh` on a clean tree to reproduce.

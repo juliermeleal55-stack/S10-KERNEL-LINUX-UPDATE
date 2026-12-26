@@ -45,5 +45,6 @@ after a warm reset, or photograph the screen.
 
 ## Still missing
 - A U-Boot build from source that we have reviewed.
-- A minimal initramfs.
+- A shell in the initramfs. `initramfs/` only prints a banner; it has run under
+  QEMU `virt`, not on the phone.
 - A packaging script for the files U-Boot loads, and its exact load layout.

@@ -1,0 +1,73 @@
+From cac58aba887bac59e59331331d6c373d1d3c1114 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 14:51:17 -0300
+Subject: [PATCH 32/33] mfd: s2mps19: update bits in firmware and skip disabled
+ rails
+
+Use the ACPM update command for read-modify-write, so that it cannot
+race with the APM firmware. Do not register a regulator whose DT node
+is disabled. Compile tested only.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01D5PonjyYv5tevqA75Ftq3D
+---
+ drivers/mfd/s2mps19.c                 | 17 +++++++++++++++++
+ drivers/regulator/s2mps19-regulator.c |  8 ++++++--
+ 2 files changed, 23 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/mfd/s2mps19.c b/drivers/mfd/s2mps19.c
+index a2d73956d..7b4acdfc4 100644
+--- a/drivers/mfd/s2mps19.c
++++ b/drivers/mfd/s2mps19.c
+@@ -56,12 +56,29 @@ static int s2mps19_acpm_reg_write(void *context, unsigned int reg,
+ 						  s2mps19->acpm_chan, val);
+ }
+ 
++/*
++ * The APM firmware also writes to this PMIC, so let it do the
++ * read-modify-write, as the vendor driver does with exynos_acpm_update_reg().
++ */
++static int s2mps19_acpm_reg_update_bits(void *context, unsigned int reg,
++					unsigned int mask, unsigned int val)
++{
++	struct s2mps19_acpm_bus *bus = context;
++	struct s2mps19 *s2mps19 = bus->s2mps19;
++
++	return s2mps19->acpm->ops->pmic.update_reg(s2mps19->acpm,
++						   s2mps19->ipc_chan, bus->block,
++						   reg, s2mps19->acpm_chan,
++						   val, mask);
++}
++
+ static const struct regmap_config s2mps19_regmap_config = {
+ 	.reg_bits = 8,
+ 	.val_bits = 8,
+ 	.max_register = 0xFF,
+ 	.reg_read = s2mps19_acpm_reg_read,
+ 	.reg_write = s2mps19_acpm_reg_write,
++	.reg_update_bits = s2mps19_acpm_reg_update_bits,
+ };
+ 
+ static int s2mps19_probe(struct platform_device *pdev)
+diff --git a/drivers/regulator/s2mps19-regulator.c b/drivers/regulator/s2mps19-regulator.c
+index 4598542ce..2ce2b451c 100644
+--- a/drivers/regulator/s2mps19-regulator.c
++++ b/drivers/regulator/s2mps19-regulator.c
+@@ -479,8 +479,12 @@ static int s2mps19_regulator_probe(struct platform_device *pdev)
+ 	for (i = 0; i < ARRAY_SIZE(s2mps19_regulator_desc); i++) {
+ 		const struct regulator_desc *desc = &s2mps19_regulator_desc[i];
+ 
+-		/* Only regulators described in the DT are registered */
+-		if (!matches[i].of_node)
++		/*
++		 * Only regulators described and enabled in the DT are
++		 * registered. The others are left as the boot loader set them.
++		 */
++		if (!matches[i].of_node ||
++		    !of_device_is_available(matches[i].of_node))
+ 			continue;
+ 
+ 		config.dev = dev;
+-- 
+2.43.0
+

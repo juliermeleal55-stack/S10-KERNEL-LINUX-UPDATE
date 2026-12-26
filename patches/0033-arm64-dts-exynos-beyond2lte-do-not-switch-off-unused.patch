@@ -1,0 +1,127 @@
+From ac964cfb97e3acea52f252e6e1f553c5ab44a7f9 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 14:51:18 -0300
+Subject: [PATCH 33/33] arm64: dts: exynos: beyond2lte: do not switch off
+ unused PMIC rails
+
+Linux 6.1 disables every enabled regulator that has no consumer and is
+not always-on. Without consumers that would cut eleven rails. Disable
+those nodes, and keep the whole PMIC off for the first boot tests.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01D5PonjyYv5tevqA75Ftq3D
+---
+ .../boot/dts/exynos/exynos9820-beyond2lte.dts | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts b/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
+index 7519cc788..e30e54c04 100644
+--- a/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
++++ b/arch/arm64/boot/dts/exynos/exynos9820-beyond2lte.dts
+@@ -175,7 +175,15 @@ pmic {
+ 		samsung,acpm-ipc = <&acpm_ipc>;
+ 		acpm-ipc-channel = <2>;
+ 		acpm-speedy-channel = <0>;
++		/* Never run on hardware: keep off for the first boot tests */
++		status = "disabled";
+ 
++		/*
++		 * A rail without a consumer and without regulator-always-on
++		 * would be switched off 30 seconds after boot. No consumers
++		 * are described yet, so those rails are disabled here, which
++		 * leaves them as the boot loader set them.
++		 */
+ 		regulators {
+ 			buck1_reg: BUCK1M {
+ 				regulator-name = "m_vdd_buck1";
+@@ -295,6 +303,7 @@ ldo1_reg: LDO1M {
+ 			};
+ 
+ 			ldo2_reg: LDO2M {
++				status = "disabled";
+ 				regulator-name = "vqmmc";
+ 				regulator-min-microvolt = <1700000>;
+ 				regulator-max-microvolt = <2800000>;
+@@ -366,6 +375,7 @@ ldo9_reg: LDO9M {
+ 			};
+ 
+ 			ldo10_reg: LDO10M {
++				status = "disabled";
+ 				regulator-name = "m_vdd_ldo10";
+ 				regulator-min-microvolt = <700000>;
+ 				regulator-max-microvolt = <1100000>;
+@@ -375,6 +385,7 @@ ldo10_reg: LDO10M {
+ 			};
+ 
+ 			ldo11_reg: LDO11M {
++				status = "disabled";
+ 				regulator-name = "m_vdd_ldo11";
+ 				regulator-min-microvolt = <1600000>;
+ 				regulator-max-microvolt = <1950000>;
+@@ -384,6 +395,7 @@ ldo11_reg: LDO11M {
+ 			};
+ 
+ 			ldo12_reg: LDO12M {
++				status = "disabled";
+ 				regulator-name = "m_vdd_ldo12";
+ 				regulator-min-microvolt = <1700000>;
+ 				regulator-max-microvolt = <3350000>;
+@@ -393,6 +405,7 @@ ldo12_reg: LDO12M {
+ 			};
+ 
+ 			ldo15_reg: LDO15M {
++				status = "disabled";
+ 				regulator-name = "vmmc";
+ 				regulator-min-microvolt = <2800000>;
+ 				regulator-max-microvolt = <2800000>;
+@@ -419,6 +432,7 @@ ldo17_reg: LDO17M {
+ 			};
+ 
+ 			ldo18_reg: LDO18M {
++				status = "disabled";
+ 				regulator-name = "vdd_codec_1p2";
+ 				regulator-min-microvolt = <1200000>;
+ 				regulator-max-microvolt = <1200000>;
+@@ -437,6 +451,7 @@ ldo21_reg: LDO21M {
+ 			};
+ 
+ 			ldo22_reg: LDO22M {
++				status = "disabled";
+ 				regulator-name = "VDD_NFC_1P8";
+ 				regulator-min-microvolt = <1800000>;
+ 				regulator-max-microvolt = <1800000>;
+@@ -445,6 +460,7 @@ ldo22_reg: LDO22M {
+ 			};
+ 
+ 			ldo23_reg: LDO23M {
++				status = "disabled";
+ 				regulator-name = "VDDD_1.2V_FRONTSUB";
+ 				regulator-min-microvolt = <1200000>;
+ 				regulator-max-microvolt = <1200000>;
+@@ -453,6 +469,7 @@ ldo23_reg: LDO23M {
+ 			};
+ 
+ 			ldo24_reg: LDO24M {
++				status = "disabled";
+ 				regulator-name = "VDDA_2.8V_FRONTSUB";
+ 				regulator-min-microvolt = <2800000>;
+ 				regulator-max-microvolt = <2800000>;
+@@ -461,6 +478,7 @@ ldo24_reg: LDO24M {
+ 			};
+ 
+ 			ldo25_reg: LDO25M {
++				status = "disabled";
+ 				regulator-name = "VDDIO_1.8V_FRONTSUB";
+ 				regulator-min-microvolt = <1800000>;
+ 				regulator-max-microvolt = <1800000>;
+@@ -469,6 +487,7 @@ ldo25_reg: LDO25M {
+ 			};
+ 
+ 			ldo28_reg: LDO28M {
++				status = "disabled";
+ 				regulator-name = "VDD_ESE_1P8";
+ 				regulator-min-microvolt = <1800000>;
+ 				regulator-max-microvolt = <1800000>;
+-- 
+2.43.0
+
